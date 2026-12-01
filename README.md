@@ -11,7 +11,7 @@ git clone https://github.com/ncrod7/core-desktop.git ~/.local/share/core-desktop
 ~/.local/share/core-desktop/install.sh
 ```
 
-El instalador pregunta qué módulos quieres y si quieres un color de acento. Las dependencias se instalan con `paru` o `yay` si los tienes y, si no, con `pacman`. No borres la carpeta clonada: los ajustes la usan.
+El instalador pregunta qué módulos quieres, si quieres un color de acento y de qué ciudad quieres el tiempo. Si usas Obsidian, añade tu bóveda al Dashboard. Las dependencias se instalan con `paru` o `yay`; si no tienes ninguno y hacen falta paquetes de AUR, instala `yay`. No borres la carpeta clonada: los ajustes la usan.
 
 - `./install.sh --all`: instala todo sin preguntar.
 - `./install.sh --tty`: hace las preguntas en la terminal en vez de en ventanas.
@@ -21,7 +21,7 @@ El instalador pregunta qué módulos quieres y si quieres un color de acento. La
 | Módulo | Qué incluye |
 |---|---|
 | `look` | Esquema de color Core, estilo Darkly, tema de Plasma, iconos, cursor, fuentes JetBrainsMono Nerd Font y decoración Monochrome |
-| `widgets` | Paneles y widgets: Core Bar, Core HUD y Core Dashboard |
+| `widgets` | Paneles y widgets: Core Bar, Core HUD y Core Dashboard, con la fuente Doto (OFL) |
 | `wallpaper` | Fondo animado Faulty Terminal en el escritorio y en la pantalla de bloqueo |
 | `terminal` | Perfil de Konsole, fish, btop, fastfetch y starship |
 
@@ -38,6 +38,8 @@ core-ctl list                 # módulos y estado
 core-ctl enable wallpaper     # activa un módulo
 core-ctl disable terminal     # lo quita y restaura lo anterior
 core-ctl accent '#15c3a7'     # cambia el color de acento
+core-ctl city Sevilla         # ciudad del tiempo (Dashboard y HUD)
+core-ctl vault ~/Notas        # bóveda de Obsidian del Dashboard
 core-ctl capture              # copia tu escritorio actual al tema
 ```
 

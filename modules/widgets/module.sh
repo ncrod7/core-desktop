@@ -47,6 +47,7 @@ JS
     # En caliente plasmashell pisa ItemGeometries, y un panel movido de pantalla no se pinta
     # hasta reiniciar: se para, se escribe la geometría y se arranca.
     systemctl --user stop plasma-plasmashell
+    write_user_config || log "no se pudo escribir la ciudad o la bóveda en los widgets"
     local cid sx sy w h val pw ph key
     while IFS=$'\t' read -r cid sx sy w h val; do
         [[ -n $cid ]] || continue
@@ -55,6 +56,33 @@ JS
             kwriteconfig6 --file plasma-org.kde.plasma.desktop-appletsrc --group Containments --group "$cid" --key "$key" "$val"
         done < <(scale_geometries "${pw:-$w}" "${ph:-$h}" "$w" "$h" "$val")
     done <<<"$fixes"
+    systemctl --user start plasma-plasmashell
+}
+
+# Ciudad y bóveda elegidas con core-ctl (city, vault) a la config del Dashboard y del HUD.
+# Se escribe con plasmashell parado, que si no la pisa al salir.
+write_user_config() {
+    local rc=${XDG_CONFIG_HOME:-$HOME/.config}/plasma-org.kde.plasma.desktop-appletsrc c a p k v
+    [[ -f $rc ]] || return 0
+    while read -r c a p; do
+        local keys=(city latitude longitude)
+        [[ $p == org.nico.core ]] && keys+=(vault)
+        for k in "${keys[@]}"; do
+            v=$(get "$k"); [[ -n $v ]] || continue
+            local w=(kwriteconfig6 --file "$rc" --group Containments --group "$c" --group Applets --group "$a" --group Configuration --group General)
+            if [[ $k == vault ]]; then
+                "${w[@]}" --key vaultPath -- "$v"; "${w[@]}" --key vaultName -- "$(basename "$v")"
+            else
+                "${w[@]}" --key "$k" -- "$v"
+            fi
+        done
+    done < <(awk -F'[][]' '/^\[/ { c = ""; if (/^\[Containments\]\[[0-9]+\]\[Applets\]\[[0-9]+\]$/) { c = $4; a = $8 } next }
+        c && /^plugin=org\.nico\.core(hud)?$/ { print c, a, substr($0, 8) }' "$rc")
+}
+
+reconfigure() {
+    systemctl --user stop plasma-plasmashell
+    write_user_config || log "no se pudo escribir la ciudad o la bóveda en los widgets"
     systemctl --user start plasma-plasmashell
 }
 
@@ -79,12 +107,15 @@ scale_geometries() {
 apply() {
     local b=$STATE/backup/widgets id targets=()
     for id in "$D"/plasmoids/*/; do targets+=(".local/share/plasma/plasmoids/$(basename "$id")"); done
+    targets+=(.local/share/fonts/doto)
     if [[ ! -f $b/.done ]]; then
         backup "${targets[@]}"
         shell_js dumpCurrentLayoutJS >"$b/layout.js"
     fi
-    mkdir -p "$PLASMOIDS"
+    mkdir -p "$PLASMOIDS" ~/.local/share/fonts
     cp -a "$D/plasmoids/." "$PLASMOIDS/"
+    cp -a "$D/fonts/doto" ~/.local/share/fonts/
+    fc-cache -f ~/.local/share/fonts
     load_layout "$D/layout.js"
 }
 
@@ -121,5 +152,5 @@ capture() {
     printf 'DEPS+=(%s)\n' "$(printf '%s\n' "${deps[@]}" | grep -v '^$' | grep -vx 'plasma-workspace\|plasma-desktop' | sort -u | tr '\n' ' ')" >"$D/deps.conf"
 }
 
-DEPS=(jq python)
+DEPS=(jq python python-numpy)
 if [[ -f $D/deps.conf ]]; then source "$D/deps.conf"; fi

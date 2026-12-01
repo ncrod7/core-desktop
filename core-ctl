@@ -46,12 +46,23 @@ load() {
     source "$ROOT/modules/$MOD/module.sh"
 }
 
+# Sin paru ni yay no se pueden instalar paquetes de AUR: se compila yay-bin.
+install_yay() {
+    log "instalando yay para los paquetes de AUR"
+    sudo pacman -S --needed git base-devel || return 1
+    local t r=0; t=$(mktemp -d)
+    git clone -q https://aur.archlinux.org/yay-bin.git "$t/yay-bin" && (cd "$t/yay-bin" && makepkg -si) || r=1
+    rm -rf "$t"
+    return $r
+}
+
 deps() {
     local missing=() repo=() aur=() p
     for p in "${DEPS[@]}"; do pacman -Qq "$p" &>/dev/null || missing+=("$p"); done
     ((${#missing[@]})) || return 0
     for p in "${missing[@]}"; do if pacman -Si "$p" &>/dev/null; then repo+=("$p"); else aur+=("$p"); fi; done
     local helper; helper=$(command -v paru || command -v yay || true)
+    if [[ -z $helper ]] && ((${#aur[@]})); then install_yay && helper=$(command -v yay || true); fi
     if [[ -n $helper ]]; then
         "$helper" -S --needed "${missing[@]}" || log "no se pudo instalar todo: ${missing[*]}"
     else
@@ -71,6 +82,8 @@ Uso: core-ctl <orden> [módulo…]
   apply                vuelve a aplicar los módulos activos
   capture [m…]         guarda tu escritorio actual en el tema (todos si no se indica)
   accent [#rrggbb]     muestra o cambia el color de acento
+  city [ciudad]        muestra o cambia la ciudad del tiempo (Dashboard y HUD)
+  vault [ruta]         muestra o cambia la bóveda de Obsidian del Dashboard
   dir                  ruta del repositorio
 Módulos: ${ORDER[*]}
 EOF
@@ -97,6 +110,21 @@ accent)
     (($#)) || { get accent; exit; }
     [[ $1 =~ ^#[0-9a-fA-F]{6}$ ]] || die "color no válido: $1 (usa #rrggbb)"
     plasma-apply-colorscheme -a "$1" >/dev/null; set_ accent "$1" ;;
+city)
+    (($#)) || { get city; exit; }
+    r=$(curl -fsG https://geocoding-api.open-meteo.com/v1/search --data-urlencode "name=$*" -d count=1 -d language=es |
+        jq -r '.results[0] // empty | [.name, .latitude, .longitude] | @tsv') || true
+    [[ -n $r ]] || die "no encuentro la ciudad: $*"
+    IFS=$'\t' read -r name lat lon <<<"$r"
+    set_ city "$name"; set_ latitude "$lat"; set_ longitude "$lon"
+    log "ciudad: $name ($lat, $lon)"
+    [[ $(get widgets) != on ]] || (load widgets; reconfigure) ;;
+vault)
+    (($#)) || { get vault; exit; }
+    [[ -d $1 ]] || die "no existe la carpeta: $1"
+    set_ vault "$(realpath "$1")"
+    log "bóveda: $(get vault)"
+    [[ $(get widgets) != on ]] || (load widgets; reconfigure) ;;
 dir) echo "$ROOT" ;;
 *) usage; [[ -z $cmd || $cmd == help || $cmd == -h ]] ;;
 esac

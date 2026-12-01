@@ -177,7 +177,7 @@ PlasmoidItem {
                 wCond = "ERROR"
             }
         }
-        xhr.open("GET", "https://api.open-meteo.com/v1/forecast?latitude=40.42&longitude=-3.70"
+        xhr.open("GET", "https://api.open-meteo.com/v1/forecast?latitude=" + Plasmoid.configuration.latitude + "&longitude=" + Plasmoid.configuration.longitude
                  + "&current=temperature_2m,weather_code,is_day"
                  + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max"
                  + "&forecast_days=6&timezone=auto")
@@ -749,7 +749,7 @@ PlasmoidItem {
                     Layout.fillHeight: true
                     Layout.preferredWidth: 1
                     spacing: 12
-                    Tag { text: "Wx // Madrid" }
+                    Tag { text: "Wx // " + Plasmoid.configuration.city }
                     RowLayout {
                         spacing: 18
                         Rectangle {

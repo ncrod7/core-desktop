@@ -1,6 +1,6 @@
 # Terminal: perfil y colores de Konsole, fish, btop, fastfetch y starship.
 DESC="Konsole, fish, btop, fastfetch y starship"
-DEPS=(konsole fish btop fastfetch)
+DEPS=(konsole fish btop fastfetch atuin)
 if [[ -f $D/deps.conf ]]; then source "$D/deps.conf"; fi
 
 H=$D/home

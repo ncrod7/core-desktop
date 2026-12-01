@@ -40,6 +40,24 @@ if [[ ${1:-} != --all ]]; then
     fi
 fi
 
+if [[ " ${chosen[*]} " == *" widgets "* ]]; then
+    pacman -Qq jq &>/dev/null || sudo pacman -S --needed jq
+    city=
+    if [[ ${1:-} == --all ]]; then :
+    elif [[ -n $GUI ]]; then
+        city=$(kdialog --title "Core Desktop" --inputbox "¿De qué ciudad quieres el tiempo?" "Madrid" || true)
+    else
+        read -rp "Ciudad para el tiempo [Madrid]: " city
+    fi
+    "$CTL" city "${city:-Madrid}" || echo "No encuentro «$city»: se queda Madrid (cámbiala con core-ctl city)."
+    # La bóveda abierta, o la última usada, de Obsidian (paquete o Flatpak).
+    for f in ~/.config/obsidian/obsidian.json ~/.var/app/md.obsidian.Obsidian/config/obsidian/obsidian.json; do
+        [[ -f $f ]] || continue
+        vault=$(jq -r '[.vaults[]?] | sort_by(.open // false, .ts // 0) | last | .path // empty' "$f")
+        [[ -n $vault ]] && "$CTL" vault "$vault" && break
+    done
+fi
+
 echo "Instalando: ${chosen[*]}"
 "$CTL" enable "${chosen[@]}"
 [[ -n $accent ]] && "$CTL" accent "$accent"
