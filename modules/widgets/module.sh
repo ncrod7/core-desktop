@@ -23,29 +23,57 @@ layout.panels.forEach(function (lp, i) {
 // La posición de los widgets del escritorio va en ItemGeometries con el id viejo
 // ("Applet-123:x,y,w,h,rot;"): se imprime reescrita con los ids nuevos para guardarla en disco.
 // shortcut: empareja por orden de id, válido si el volcado lista los applets en orden de creación.
+// Se imprime: id del escritorio, posición de su pantalla, resolución guardada y geometrías.
 layout.desktops.forEach(function (ld) {
     var cfg = (ld.config || {})["/"] || {};
     var d = desktops().filter(function (x) { return x.screen == parseInt(cfg.lastScreen || "0") })[0];
     if (!d) return;
     var ws = d.widgets().filter(function (w) { return !old[w.id] }).sort(function (a, b) { return a.id - b.id });
-    Object.keys(cfg).forEach(function (k) {
-        if (k.indexOf("ItemGeometries") !== 0 || !cfg[k]) return;
-        var entries = cfg[k].split(";").filter(Boolean).sort(function (a, b) { return parseInt(a.slice(7)) - parseInt(b.slice(7)) });
-        print(d.id + "\t" + k + "\t" + entries.map(function (e, j) {
-            return ws[j] ? "Applet-" + ws[j].id + ":" + e.split(":")[1] + ";" : "";
-        }).join("") + "\n");
-    });
+    var k = Object.keys(cfg).filter(function (k) { return /^ItemGeometries-\d+x\d+$/.test(k) && cfg[k] })[0];
+    if (!k) return;
+    var g = screenGeometry(d.screen);
+    var entries = cfg[k].split(";").filter(Boolean).sort(function (a, b) { return parseInt(a.slice(7)) - parseInt(b.slice(7)) });
+    print([d.id, g.x, g.y, k.slice(15).replace("x", "\t"), entries.map(function (e, j) {
+        return ws[j] ? "Applet-" + ws[j].id + ":" + e.split(":")[1] + ";" : "";
+    }).join("")].join("\t") + "\n");
 });
 JS
     )")
+    # Plasma guarda la geometría por resolución lógica, que cambia con el escalado: se escribe
+    # escalada a la pantalla real para cada factor habitual, y así no se salen al cambiarlo.
+    local outs
+    outs=$(kscreen-doctor -j | jq -r '.outputs[] | select(.enabled) | [.pos.x, .pos.y,
+        (.currentModeId as $m | .modes[] | select(.id == $m) | .size | .width, .height)] | @tsv')
     # En caliente plasmashell pisa ItemGeometries, y un panel movido de pantalla no se pinta
     # hasta reiniciar: se para, se escribe la geometría y se arranca.
     systemctl --user stop plasma-plasmashell
-    local cid key val
-    while IFS=$'\t' read -r cid key val; do
-        [[ -n $cid ]] && kwriteconfig6 --file plasma-org.kde.plasma.desktop-appletsrc --group Containments --group "$cid" --key "$key" "$val"
+    local cid sx sy w h val pw ph key
+    while IFS=$'\t' read -r cid sx sy w h val; do
+        [[ -n $cid ]] || continue
+        read -r pw ph < <(awk -v x="$sx" -v y="$sy" '$1 == x && $2 == y { print $3, $4 }' <<<"$outs")
+        while IFS=$'\t' read -r key val; do
+            kwriteconfig6 --file plasma-org.kde.plasma.desktop-appletsrc --group Containments --group "$cid" --key "$key" "$val"
+        done < <(scale_geometries "${pw:-$w}" "${ph:-$h}" "$w" "$h" "$val")
     done <<<"$fixes"
     systemctl --user start plasma-plasmashell
+}
+
+# scale_geometries ANCHO ALTO ANCHO_GUARDADO ALTO_GUARDADO "Applet-N:x,y,w,h,rot;…"
+# shortcut: factores fijos y redondeo al entero, válido para los escalados del slider de Plasma.
+scale_geometries() {
+    awk -v pw="$1" -v ph="$2" -v w="$3" -v h="$4" -v e="$5" 'BEGIN {
+        n = split("1 1.25 1.5 1.75 2", sc, " "); m = split(e, it, ";")
+        for (i = 1; i <= n; i++) {
+            lw = int(pw / sc[i] + 0.5); lh = int(ph / sc[i] + 0.5); v = ""
+            for (j = 1; j <= m; j++) {
+                if (!split(it[j], a, ":")) continue
+                split(a[2], g, ",")
+                v = v sprintf("%s:%d,%d,%d,%d,%s;", a[1], g[1] * lw / w, g[2] * lh / h, g[3] * lw / w, g[4] * lh / h, g[5])
+            }
+            printf "ItemGeometries-%dx%d\t%s\n", lw, lh, v
+            if (i == 1) printf "ItemGeometriesHorizontal\t%s\n", v
+        }
+    }'
 }
 
 apply() {

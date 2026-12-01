@@ -463,10 +463,12 @@ PlasmoidItem {
     // ---------- layout ----------
     fullRepresentation: Rectangle {
         id: frame
-        Layout.preferredWidth: 1760
-        Layout.preferredHeight: 860
-        Layout.minimumWidth: 1200
-        Layout.minimumHeight: 700
+        // El contenido se maqueta a este tamaño y se escala para caber en el widget,
+        // así se ve igual con cualquier resolución o escalado de pantalla.
+        readonly property size design: Qt.size(1920, 1024)
+        readonly property real fit: Math.min(width / design.width, height / design.height)
+        Layout.preferredWidth: design.width
+        Layout.preferredHeight: design.height
         color: "#000000"
         radius: 16
         border.color: "#8a8a8a"
@@ -475,8 +477,12 @@ PlasmoidItem {
 
         RowLayout {
             id: content
-            anchors.fill: parent
-            anchors.margins: 40
+            width: frame.design.width - 80
+            height: frame.design.height - 80
+            transformOrigin: Item.TopLeft
+            scale: frame.fit
+            x: (frame.width - frame.design.width * frame.fit) / 2 + 40 * frame.fit
+            y: (frame.height - frame.design.height * frame.fit) / 2 + 40 * frame.fit
             spacing: 56
             opacity: 0
             Component.onCompleted: opacity = 1
