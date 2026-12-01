@@ -2,6 +2,14 @@
 
 Escritorio KDE Plasma 6 monocromo, estilo HUD, empaquetado como tema modular: cada parte se instala, se quita o se cambia por separado, y siempre puedes volver a tu configuración anterior.
 
+**Core Dashboard** (pantalla principal): fecha y hora, tiempo, enlaces, notas y tareas, sistema, archivos y mapa de tu bóveda de Obsidian.
+
+![Core Dashboard](docs/dashboard.png)
+
+**Core HUD** (segunda pantalla): reloj, calendario, gráficas de CPU y RAM, previsión del tiempo, música, sesión de Claude Code y procesos.
+
+![Core HUD](docs/hud.png)
+
 ## Instalación
 
 Requisitos: Arch Linux o derivada (CachyOS, EndeavourOS, Manjaro…) con KDE Plasma 6.
