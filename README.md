@@ -43,6 +43,15 @@ core-ctl vault ~/Notas        # bóveda de Obsidian del Dashboard
 core-ctl capture              # copia tu escritorio actual al tema
 ```
 
+## Desinstalar
+
+```bash
+core-ctl uninstall            # quita todos los módulos y te devuelve tu configuración anterior
+core-ctl uninstall --deps     # lo mismo y borra los paquetes que instaló Core Desktop
+```
+
+`--deps` solo quita los paquetes que no tenías antes de instalar (yay incluido, si lo instaló el tema) y deja los que necesite otro programa. Después puedes borrar la carpeta clonada.
+
 ## Crear tu propio tema
 
 1. Haz un fork de este repo y clónalo.

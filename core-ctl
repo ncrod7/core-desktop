@@ -46,13 +46,22 @@ load() {
     source "$ROOT/modules/$MOD/module.sh"
 }
 
+# Apunta los paquetes indicados que ya estén instalados, para que uninstall --deps los quite.
+track() {
+    mkdir -p "$CONF"
+    local p; for p in "$@"; do pacman -Qq "$p" &>/dev/null && echo "$p"; done >>"$CONF/packages" || true
+}
+
 # Sin paru ni yay no se pueden instalar paquetes de AUR: se compila yay-bin.
 install_yay() {
     log "instalando yay para los paquetes de AUR"
+    local t r=0 p new=(yay-bin)
+    for p in git base-devel; do pacman -Qq "$p" &>/dev/null || new+=("$p"); done
     sudo pacman -S --needed git base-devel || return 1
-    local t r=0; t=$(mktemp -d)
+    t=$(mktemp -d)
     git clone -q https://aur.archlinux.org/yay-bin.git "$t/yay-bin" && (cd "$t/yay-bin" && makepkg -si) || r=1
     rm -rf "$t"
+    track "${new[@]}"
     return $r
 }
 
@@ -69,6 +78,7 @@ deps() {
         ((${#repo[@]})) && { sudo pacman -S --needed "${repo[@]}" || log "falló pacman: ${repo[*]}"; }
         ((${#aur[@]})) && log "instala desde AUR (no hay paru ni yay): ${aur[*]}"
     fi
+    track "${missing[@]}"
     return 0
 }
 
@@ -84,6 +94,8 @@ Uso: core-ctl <orden> [módulo…]
   accent [#rrggbb]     muestra o cambia el color de acento
   city [ciudad]        muestra o cambia la ciudad del tiempo (Dashboard y HUD)
   vault [ruta]         muestra o cambia la bóveda de Obsidian del Dashboard
+  uninstall [--deps]   quita todos los módulos, restaura tu configuración anterior y desinstala
+                       core-ctl y Core Settings; con --deps borra también los paquetes que instaló
   dir                  ruta del repositorio
 Módulos: ${ORDER[*]}
 EOF
@@ -125,6 +137,20 @@ vault)
     set_ vault "$(realpath "$1")"
     log "bóveda: $(get vault)"
     [[ $(get widgets) != on ]] || (load widgets; reconfigure) ;;
+uninstall)
+    # Al revés que ORDER: el fondo se quita antes de que widgets restaure el layout anterior.
+    for ((i = ${#ORDER[@]} - 1; i >= 0; i--)); do
+        m=${ORDER[i]}; [[ $(get "$m") == on ]] || continue
+        (load "$m"; log "quitando $m"; remove)
+    done
+    if [[ ${1:-} == --deps && -s $CONF/packages ]]; then
+        mapfile -t pkgs < <(sort -u "$CONF/packages" | while read -r p; do pacman -Qq "$p" 2>/dev/null; done)
+        # --unneeded deja los que otro paquete necesite.
+        ((${#pkgs[@]})) && { sudo pacman -Rnsu "${pkgs[@]}" || log "no se pudieron quitar los paquetes: ${pkgs[*]}"; }
+    fi
+    rm -f ~/.local/bin/core-ctl ~/.local/share/applications/core-settings.desktop
+    rm -rf "$CONF" "$STATE"
+    log "desinstalado; puedes borrar $ROOT" ;;
 dir) echo "$ROOT" ;;
 *) usage; [[ -z $cmd || $cmd == help || $cmd == -h ]] ;;
 esac

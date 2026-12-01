@@ -14,4 +14,9 @@ mkdir -p "$T/.config/fish"; echo "mio" >"$T/.config/fish/config.fish"
 [[ $(cat "$T/.config/fish/config.fish") == mio ]] || { echo "FALLO: no se restauró el original"; exit 1; }
 [[ ! -e $T/.config/konsolerc ]] || { echo "FALLO: quedó un fichero que no existía"; exit 1; }
 grep -qx 'terminal=off' "$T/.config/core-desktop/state" || { echo "FALLO: estado"; exit 1; }
+"$ROOT/core-ctl" enable terminal >/dev/null
+mkdir -p "$T/.local/bin"; ln -s "$ROOT/core-ctl" "$T/.local/bin/core-ctl"
+"$ROOT/core-ctl" uninstall >/dev/null
+[[ $(cat "$T/.config/fish/config.fish") == mio ]] || { echo "FALLO: uninstall no restauró el original"; exit 1; }
+[[ ! -e $T/.config/core-desktop && ! -e $T/.local/bin/core-ctl ]] || { echo "FALLO: uninstall dejó restos"; exit 1; }
 echo "ok"
