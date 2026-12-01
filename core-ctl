@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+# core-ctl — gestiona los módulos de Core Desktop.
+set -euo pipefail
+
+ROOT=$(dirname "$(readlink -f "$0")")
+CONF=${XDG_CONFIG_HOME:-$HOME/.config}/core-desktop
+STATE=${XDG_STATE_HOME:-$HOME/.local/state}/core-desktop
+STATE_FILE=$CONF/state
+# Orden de aplicación: widgets antes que wallpaper, porque el layout trae su propio fondo.
+ORDER=(look widgets wallpaper terminal)
+
+die() { echo "core-ctl: $*" >&2; exit 1; }
+log() { echo "· $*"; }
+
+get() { [[ -f $STATE_FILE ]] && sed -n "s/^$1=//p" "$STATE_FILE" | tail -n1 || true; }
+set_() {
+    mkdir -p "$CONF"; touch "$STATE_FILE"
+    sed -i "/^$1=/d" "$STATE_FILE"
+    echo "$1=$2" >>"$STATE_FILE"
+}
+
+# Guarda una sola vez el original de cada ruta (relativa a $HOME) antes de pisarla.
+backup() {
+    local b=$STATE/backup/$MOD p
+    [[ -f $b/.done ]] && return 0
+    mkdir -p "$b"
+    for p in "$@"; do
+        if [[ -e $HOME/$p ]]; then (cd "$HOME" && cp -a --parents "$p" "$b/"); else echo "$p" >>"$b/.absent"; fi
+    done
+    touch "$b/.done"
+}
+
+restore() {
+    local b=$STATE/backup/$MOD p
+    [[ -f $b/.done ]] || { log "$MOD: no hay copia del original, nada que restaurar"; return 0; }
+    if [[ -f $b/.absent ]]; then while read -r p; do rm -rf "${HOME:?}/$p"; done <"$b/.absent"; fi
+    (cd "$b" && find . -mindepth 1 -maxdepth 1 ! -name '.done' ! -name '.absent' -exec cp -a {} "$HOME/" \;)
+    rm -rf "$b"
+}
+
+load() {
+    MOD=$1; D=$ROOT/modules/$MOD/files
+    [[ -f $ROOT/modules/$MOD/module.sh ]] || die "módulo desconocido: $MOD"
+    DESC=""; DEPS=()
+    # shellcheck source=/dev/null
+    source "$ROOT/modules/$MOD/module.sh"
+}
+
+deps() {
+    local missing=() repo=() aur=() p
+    for p in "${DEPS[@]}"; do pacman -Qq "$p" &>/dev/null || missing+=("$p"); done
+    ((${#missing[@]})) || return 0
+    for p in "${missing[@]}"; do if pacman -Si "$p" &>/dev/null; then repo+=("$p"); else aur+=("$p"); fi; done
+    local helper; helper=$(command -v paru || command -v yay || true)
+    if [[ -n $helper ]]; then
+        "$helper" -S --needed "${missing[@]}" || log "no se pudo instalar todo: ${missing[*]}"
+    else
+        ((${#repo[@]})) && { sudo pacman -S --needed "${repo[@]}" || log "falló pacman: ${repo[*]}"; }
+        ((${#aur[@]})) && log "instala desde AUR (no hay paru ni yay): ${aur[*]}"
+    fi
+    return 0
+}
+
+usage() {
+    cat <<EOF
+Uso: core-ctl <orden> [módulo…]
+
+  list                 módulos, estado y descripción
+  enable <m…>          instala dependencias y aplica el módulo
+  disable <m…>         quita el módulo y restaura tu configuración anterior
+  apply                vuelve a aplicar los módulos activos
+  capture [m…]         guarda tu escritorio actual en el tema (todos si no se indica)
+  accent [#rrggbb]     muestra o cambia el color de acento
+  dir                  ruta del repositorio
+Módulos: ${ORDER[*]}
+EOF
+}
+
+cmd=${1:-}; shift || true
+case $cmd in
+list)
+    for m in "${ORDER[@]}"; do (load "$m"; printf '%s\t%s\t%s\n' "$m" "$(get "$m" || true)" "$DESC"); done ;;
+enable)
+    (($#)) || die "indica un módulo"
+    for m in "$@"; do (load "$m"; deps; log "aplicando $m"; apply); set_ "$m" on; done ;;
+disable)
+    (($#)) || die "indica un módulo"
+    for m in "$@"; do (load "$m"; log "quitando $m"; remove); set_ "$m" off; done ;;
+apply)
+    for m in "${ORDER[@]}"; do [[ $(get "$m") == on ]] && (load "$m"; log "aplicando $m"; apply); done
+    a=$(get accent); [[ -n $a ]] && plasma-apply-colorscheme -a "$a" >/dev/null
+    true ;;
+capture)
+    (($#)) || set -- "${ORDER[@]}"
+    for m in "$@"; do (load "$m"; log "capturando $m"; mkdir -p "$D"; capture); done ;;
+accent)
+    (($#)) || { get accent; exit; }
+    [[ $1 =~ ^#[0-9a-fA-F]{6}$ ]] || die "color no válido: $1 (usa #rrggbb)"
+    plasma-apply-colorscheme -a "$1" >/dev/null; set_ accent "$1" ;;
+dir) echo "$ROOT" ;;
+*) usage; [[ -z $cmd || $cmd == help || $cmd == -h ]] ;;
+esac

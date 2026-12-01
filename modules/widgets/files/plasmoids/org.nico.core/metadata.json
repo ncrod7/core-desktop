@@ -1,0 +1,14 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Id": "org.nico.core",
+        "Name": "Core Dashboard",
+        "Description": "Monochrome HUD dashboard: date, search, notes, todos, links, weather, system and media",
+        "Description[es]": "Panel HUD monocromo: fecha, buscador, notas, tareas, enlaces, clima, sistema y música",
+        "Icon": "utilities-system-monitor",
+        "License": "GPL-2.0-or-later",
+        "Version": "1.0.0",
+        "Authors": [{ "Name": "ncrod7" }]
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

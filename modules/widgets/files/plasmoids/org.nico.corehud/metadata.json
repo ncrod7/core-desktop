@@ -1,0 +1,14 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Id": "org.nico.corehud",
+        "Name": "Core HUD",
+        "Description": "Monochrome HUD with date, weekday, clock and day/month/year progress",
+        "Description[es]": "HUD monocromo con fecha, día, hora y progreso del día, mes y año",
+        "Icon": "preferences-system-time",
+        "License": "GPL-2.0-or-later",
+        "Version": "1.0.0",
+        "Authors": [{ "Name": "ncrod7" }]
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

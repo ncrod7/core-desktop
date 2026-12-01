@@ -1,0 +1,24 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Id": "org.nico.corebar",
+        "Name": "Core Bar",
+        "Description": "Monochrome HUD taskbar: launcher, desktops, text tasks and system load",
+        "Description[es]": "Barra de tareas HUD monocroma: lanzador, escritorios, tareas en texto y carga del sistema",
+        "Icon": "view-list-text",
+        "License": "GPL-2.0-or-later",
+        "Version": "1.0.0",
+        "Authors": [
+            {
+                "Name": "ncrod7"
+            }
+        ],
+        "FormFactors": [
+            "horizontal"
+        ]
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-Provides": [
+        "org.kde.plasma.launchermenu"
+    ]
+}

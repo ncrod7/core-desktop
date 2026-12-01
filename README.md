@@ -1,0 +1,69 @@
+# Core Desktop
+
+Escritorio KDE Plasma 6 monocromo, estilo HUD, empaquetado como tema modular: cada parte se instala, se quita o se cambia por separado, y siempre puedes volver a tu configuración anterior.
+
+## Instalación
+
+Requisitos: Arch Linux o derivada (CachyOS, EndeavourOS, Manjaro…) con KDE Plasma 6.
+
+```bash
+git clone https://github.com/ncrod7/core-desktop.git ~/.local/share/core-desktop
+~/.local/share/core-desktop/install.sh
+```
+
+El instalador pregunta qué módulos quieres y si quieres un color de acento. Las dependencias se instalan con `paru` o `yay` si los tienes y, si no, con `pacman`. No borres la carpeta clonada: los ajustes la usan.
+
+- `./install.sh --all`: instala todo sin preguntar.
+- `./install.sh --tty`: hace las preguntas en la terminal en vez de en ventanas.
+
+## Módulos
+
+| Módulo | Qué incluye |
+|---|---|
+| `look` | Esquema de color Core, estilo Darkly, tema de Plasma, iconos, cursor, fuentes JetBrainsMono Nerd Font y decoración Monochrome |
+| `widgets` | Paneles y widgets: Core Bar, Core HUD y Core Dashboard |
+| `wallpaper` | Fondo animado Faulty Terminal en el escritorio y en la pantalla de bloqueo |
+| `terminal` | Perfil de Konsole, fish, btop, fastfetch y starship |
+
+Antes de aplicar un módulo se guarda una copia de lo que sustituye (en `~/.local/state/core-desktop/backup/`). Al desactivarlo, esa copia vuelve a su sitio.
+
+## Ajustes
+
+**Core Settings** aparece en el menú de aplicaciones. Desde ahí puedes activar o desactivar módulos, elegir el color de acento, volver a aplicar el tema y guardar tu escritorio actual en el tema.
+
+Lo mismo desde la terminal:
+
+```bash
+core-ctl list                 # módulos y estado
+core-ctl enable wallpaper     # activa un módulo
+core-ctl disable terminal     # lo quita y restaura lo anterior
+core-ctl accent '#15c3a7'     # cambia el color de acento
+core-ctl capture              # copia tu escritorio actual al tema
+```
+
+## Crear tu propio tema
+
+1. Haz un fork de este repo y clónalo.
+2. Deja tu escritorio como lo quieras.
+3. Ejecuta `core-ctl capture`: guarda tus colores, fuentes, decoración, paneles, plasmoides y terminal en `modules/*/files`, y calcula qué paquetes de pacman necesitan.
+4. Haz commit y comparte tu fork.
+
+## Escribir un módulo
+
+Un módulo es una carpeta `modules/<nombre>/` con un `module.sh` que define:
+
+```bash
+DESC="Descripción corta"
+DEPS=(paquete1 paquete2)   # paquetes de pacman o AUR
+apply()   { …; }           # aplica $D (los ficheros del módulo) al escritorio
+remove()  { …; }           # deshace apply (normalmente: restore)
+capture() { …; }           # copia el escritorio actual a $D
+```
+
+`core-ctl` lo carga con `set -euo pipefail`, y desde el módulo están disponibles `backup <rutas relativas a $HOME…>` (guarda el original una sola vez), `restore` y `log`. Para que el módulo se aplique, añade su nombre a `ORDER` en `core-ctl`.
+
+## Tests
+
+```bash
+tests/backup.sh
+```

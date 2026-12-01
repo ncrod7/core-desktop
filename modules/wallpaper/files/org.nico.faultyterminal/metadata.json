@@ -1,0 +1,20 @@
+{
+    "KPackageStructure": "Plasma/Wallpaper",
+    "KPlugin": {
+        "Id": "org.nico.faultyterminal",
+        "Name": "Faulty Terminal",
+        "Name[es]": "Terminal Averiado",
+        "Description": "Flickering CRT terminal of glowing glyphs with phosphor trails under the cursor and glitches on click",
+        "Description[es]": "Terminal CRT parpadeante con glifos luminosos, estelas de fósforo bajo el cursor y fallos al hacer clic",
+        "Icon": "utilities-terminal",
+        "License": "GPL-2.0-or-later",
+        "Version": "1.0.0",
+        "Authors": [
+            {
+                "Name": "ncrod7"
+            }
+        ]
+    },
+    "Keywords": "terminal, crt, glitch, retro, animated",
+    "X-KDE-ParentApp": "org.kde.plasmashell"
+}

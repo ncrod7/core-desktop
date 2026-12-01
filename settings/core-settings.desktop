@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Core Settings
+Comment=Módulos y ajustes de Core Desktop
+Exec=qml6 "@ROOT@/settings/main.qml"
+Icon=preferences-desktop-theme
+Categories=Settings;DesktopSettings;Qt;KDE;

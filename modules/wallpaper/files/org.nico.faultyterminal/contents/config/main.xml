@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0
+      http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name=""/>
+
+  <group name="General">
+    <entry name="TintColor" type="Color">
+      <label>Phosphor tint</label>
+      <default>#15c3a7</default>
+    </entry>
+    <entry name="Glyphs" type="Int">
+      <label>Glyph style (0 = blocks, 1 = dots)</label>
+      <default>0</default>
+    </entry>
+    <entry name="Zoom" type="Double">
+      <label>Zoom of the pattern</label>
+      <default>1.5</default>
+    </entry>
+    <entry name="DigitSize" type="Double">
+      <label>Space around each glyph</label>
+      <default>1.2</default>
+    </entry>
+    <entry name="Speed" type="Double">
+      <label>Animation speed</label>
+      <default>0.5</default>
+    </entry>
+    <entry name="Brightness" type="Double">
+      <label>Brightness</label>
+      <default>0.75</default>
+    </entry>
+    <entry name="Glow" type="Double">
+      <label>Phosphor bloom</label>
+      <default>0.5</default>
+    </entry>
+    <entry name="Persistence" type="Double">
+      <label>Phosphor trail persistence</label>
+      <default>0.5</default>
+    </entry>
+    <entry name="Scanline" type="Double">
+      <label>Scanline intensity</label>
+      <default>0.5</default>
+    </entry>
+    <entry name="Glitch" type="Double">
+      <label>Glitch amount</label>
+      <default>1</default>
+    </entry>
+    <entry name="Flicker" type="Double">
+      <label>Flicker amount</label>
+      <default>1</default>
+    </entry>
+    <entry name="Noise" type="Double">
+      <label>Noise amplitude</label>
+      <default>1</default>
+    </entry>
+    <entry name="Curvature" type="Double">
+      <label>Screen curvature</label>
+      <default>0.1</default>
+    </entry>
+    <entry name="Vignette" type="Double">
+      <label>Vignette</label>
+      <default>0.25</default>
+    </entry>
+    <entry name="MouseStrength" type="Double">
+      <label>Mouse influence</label>
+      <default>0.5</default>
+    </entry>
+    <entry name="MouseGlow" type="Double">
+      <label>Mouse glow</label>
+      <default>0.6</default>
+    </entry>
+    <entry name="MouseReact" type="Bool">
+      <label>React to the pointer</label>
+      <default>true</default>
+    </entry>
+    <entry name="ClickEffect" type="Int">
+      <label>Click effect (0 = none, 1 = glitch, 2 = degauss)</label>
+      <default>1</default>
+    </entry>
+    <entry name="Quality" type="Double">
+      <label>Render quality (0.5 - 1.0)</label>
+      <default>1</default>
+    </entry>
+  </group>
+</kcfg>

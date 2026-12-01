@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name=""/>
+  <group name="General">
+    <entry name="note" type="String"><default></default></entry>
+    <entry name="todos" type="StringList"><default>0|Probar Core Desktop,1|Instalar Core Desktop</default></entry>
+    <entry name="priLinks" type="StringList"><default>GitHub|https://github.com,YouTube|https://youtube.com,Claude|https://claude.ai,Gmail|https://mail.google.com,Drive|https://drive.google.com</default></entry>
+    <entry name="secLinks" type="StringList"><default>Stack Overflow|https://stackoverflow.com,MDN|https://developer.mozilla.org,Arch Wiki|https://wiki.archlinux.org,CachyOS Wiki|https://wiki.cachyos.org,DevDocs|https://devdocs.io,Astro|https://docs.astro.build,Docker Hub|https://hub.docker.com,Regex101|https://regex101.com,Crontab|https://crontab.guru,Can I Use|https://caniuse.com,Figma|https://figma.com,Excalidraw|https://excalidraw.com,Unsplash|https://unsplash.com,Fonts|https://fonts.google.com,Pinterest|https://pinterest.com,Spotify|https://open.spotify.com,LinkedIn|https://linkedin.com,Reddit|https://reddit.com,Translate|https://translate.google.com,Maps|https://maps.google.com,ProtonDB|https://protondb.com,Twitch|https://twitch.tv,Calendar|https://calendar.google.com,Photopea|https://photopea.com</default></entry>
+    <entry name="searchUrl" type="String"><default>https://www.google.com/search?q=</default></entry>
+    <entry name="city" type="String"><default>Madrid</default></entry>
+    <entry name="latitude" type="Double"><default>40.42</default></entry>
+    <entry name="longitude" type="Double"><default>-3.70</default></entry>
+    <entry name="vaultPath" type="String"><default></default></entry>
+    <entry name="vaultName" type="String"><default></default></entry>
+  </group>
+</kcfg>

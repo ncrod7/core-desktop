@@ -1,0 +1,471 @@
+import QtQuick
+import QtQuick.Layouts
+import QtQuick.Effects
+import org.kde.kirigami as Kirigami
+import org.kde.plasma.core as PlasmaCore
+import org.kde.plasma.plasmoid
+import org.kde.plasma.plasma5support as P5Support
+import org.kde.taskmanager as TaskManager
+
+PlasmoidItem {
+    id: root
+
+    readonly property string mono: "JetBrainsMono Nerd Font Mono"
+    readonly property color ink: "#e6e6e6"
+    readonly property color dim: "#707070"
+    readonly property color rule: "#3c3c3c"
+    readonly property color chip: "#bdbdbd"
+
+    property real cpu: 0
+    property real mem: 0
+    property var lastCpu: null
+
+    property bool launcherOpen: false
+    property var apps: []
+    property string appQuery: ""
+    readonly property var appMatches: {
+        const q = appQuery.trim().toLowerCase()
+        if (!q)
+            return apps
+        const starts = [], contains = []
+        apps.forEach(a => {
+            const n = a.name.toLowerCase()
+            if (n.startsWith(q))
+                starts.push(a)
+            else if (n.includes(q) || a.generic.toLowerCase().includes(q) || a.file.toLowerCase().includes(q))
+                contains.push(a)
+        })
+        return starts.concat(contains)
+    }
+
+    Layout.fillWidth: true
+    Layout.minimumWidth: 400
+    preferredRepresentation: fullRepresentation
+    Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
+
+    function run(cmd) { runner.connectSource(cmd) }
+    function shq(t) { return "'" + t.replace(/'/g, "'\\''") + "'" }
+    function pad(n) { return (n < 10 ? "0" : "") + n }
+    function launch(app) {
+        run("kioclient exec " + shq(app.path))
+        launcherOpen = false
+    }
+    function localScript(name) { return Qt.resolvedUrl("../code/" + name).toString().replace(/^file:\/\//, "") }
+
+    property string armed: ""
+    Timer { id: disarm; interval: 3000; onTriggered: root.armed = "" }
+    function power(key, cmd, confirm) {
+        if (confirm && armed !== key) {
+            armed = key
+            disarm.restart()
+            return
+        }
+        launcherOpen = false
+        run(cmd)
+    }
+
+    Connections {
+        target: Plasmoid
+        function onActivated() { root.launcherOpen = !root.launcherOpen }
+    }
+
+    P5Support.DataSource {
+        id: runner
+        engine: "executable"
+        onNewData: (source, data) => disconnectSource(source)
+    }
+    P5Support.DataSource {
+        id: appsSource
+        readonly property string cmd: "sh " + root.shq(root.localScript("apps.sh"))
+        engine: "executable"
+        onNewData: (source, data) => {
+            root.apps = data.stdout.split("\n").filter(l => l.length > 0).map(l => {
+                const f = l.split("\t")
+                return { name: f[0], generic: f[1] || "", icon: f[2] || "", path: f[3] || "", file: (f[3] || "").replace(/^.*\//, "") }
+            })
+            disconnectSource(source)
+        }
+    }
+    Component.onCompleted: appsSource.connectSource(appsSource.cmd)
+    onLauncherOpenChanged: if (launcherOpen) appsSource.connectSource(appsSource.cmd)
+
+    P5Support.DataSource {
+        id: sys
+        readonly property string cmd: "head -1 /proc/stat; grep -E '^(MemTotal|MemAvailable):' /proc/meminfo"
+        engine: "executable"
+        onNewData: (source, data) => {
+            const l = data.stdout.trim().split("\n")
+            if (l.length >= 3) {
+                const v = l[0].trim().split(/\s+/).slice(1).map(Number)
+                const idle = v[3] + v[4]
+                const total = v.reduce((a, b) => a + b, 0)
+                if (root.lastCpu && total > root.lastCpu.total)
+                    root.cpu = 1 - (idle - root.lastCpu.idle) / (total - root.lastCpu.total)
+                root.lastCpu = { idle: idle, total: total }
+                root.mem = 1 - Number(l[2].split(/\s+/)[1]) / Number(l[1].split(/\s+/)[1])
+            }
+            disconnectSource(source)
+        }
+    }
+    Timer {
+        interval: 2000; running: true; repeat: true; triggeredOnStart: true
+        onTriggered: sys.connectSource(sys.cmd)
+    }
+
+    TaskManager.VirtualDesktopInfo { id: desktops }
+    TaskManager.ActivityInfo { id: activities }
+    TaskManager.TasksModel {
+        id: tasks
+        groupMode: TaskManager.TasksModel.GroupDisabled
+        sortMode: TaskManager.TasksModel.SortDisabled
+        filterByScreen: true
+        screenGeometry: Plasmoid.containment.screenGeometry
+        filterByVirtualDesktop: true
+        virtualDesktop: desktops.currentDesktop
+        filterByActivity: true
+        activity: activities.currentActivity
+    }
+
+    component Label: Text {
+        color: root.ink
+        font.family: root.mono
+        font.pixelSize: 11
+        font.letterSpacing: 1
+        font.capitalization: Font.AllUppercase
+        verticalAlignment: Text.AlignVCenter
+        elide: Text.ElideRight
+    }
+
+    component Sep: Rectangle {
+        implicitWidth: 1
+        Layout.preferredHeight: 14
+        color: root.rule
+    }
+
+    component Cell: Rectangle {
+        id: cell
+        property alias text: cellLabel.text
+        property bool active: false
+        property bool muted: false
+        property bool alert: false
+        signal clicked()
+        signal middleClicked()
+        implicitWidth: cellLabel.implicitWidth + 18
+        implicitHeight: 20
+        color: active ? root.ink : "transparent"
+        border.width: 1
+        border.color: active || cellMouse.containsMouse ? root.ink : (alert ? root.ink : root.rule)
+        Label {
+            id: cellLabel
+            anchors.centerIn: parent
+            width: Math.min(implicitWidth, cell.width - 12)
+            color: cell.active ? "#000000" : (cell.muted ? root.dim : root.ink)
+        }
+        SequentialAnimation on opacity {
+            running: cell.alert
+            loops: Animation.Infinite
+            NumberAnimation { to: 0.3; duration: 500 }
+            NumberAnimation { to: 1; duration: 500 }
+            onStopped: cell.opacity = 1
+        }
+        MouseArea {
+            id: cellMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+            cursorShape: Qt.PointingHandCursor
+            onClicked: mouse => mouse.button === Qt.MiddleButton ? cell.middleClicked() : cell.clicked()
+        }
+    }
+
+    component Chip: Rectangle {
+        id: chipItem
+        property alias text: chipLabel.text
+        property bool warn: false
+        signal clicked()
+        implicitWidth: chipLabel.implicitWidth + 16
+        implicitHeight: 22
+        color: warn ? "#ffffff" : (chipMouse.containsMouse ? "#ffffff" : root.chip)
+        border.width: warn ? 2 : 0
+        border.color: "#c86464"
+        Label {
+            id: chipLabel
+            anchors.centerIn: parent
+            color: "#000000"
+            font.pixelSize: 10
+        }
+        MouseArea {
+            id: chipMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: chipItem.clicked()
+        }
+    }
+
+    fullRepresentation: RowLayout {
+        Layout.fillWidth: true
+        spacing: 10
+
+        Cell {
+            id: coreCell
+            text: " Core"
+            active: root.launcherOpen
+            onClicked: root.launcherOpen = !root.launcherOpen
+        }
+
+        Sep {}
+
+        Repeater {
+            model: desktops.desktopIds
+            delegate: Cell {
+                required property var modelData
+                required property int index
+                text: root.pad(index + 1)
+                active: desktops.currentDesktop === modelData
+                muted: !active
+                onClicked: root.run("qdbus6 org.kde.kglobalaccel /component/kwin invokeShortcut 'Switch to Desktop " + (index + 1) + "'")
+            }
+        }
+
+        Sep {}
+
+        ListView {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 20
+            orientation: ListView.Horizontal
+            spacing: 8
+            clip: true
+            interactive: contentWidth > width
+            model: tasks
+            delegate: Cell {
+                required property var model
+                required property int index
+                readonly property string name: model.AppName || model.display || ""
+                width: Math.min(implicitWidth, 220)
+                text: root.pad(index + 1) + " " + name
+                active: model.IsActive === true
+                muted: model.IsMinimized === true
+                alert: model.IsDemandingAttention === true
+                onClicked: model.IsActive ? tasks.requestToggleMinimized(tasks.makeModelIndex(index)) : tasks.requestActivate(tasks.makeModelIndex(index))
+                onMiddleClicked: tasks.requestClose(tasks.makeModelIndex(index))
+            }
+        }
+
+        Label {
+            text: "Cpu " + root.pad(Math.round(root.cpu * 100)) + "%   Ram " + root.pad(Math.round(root.mem * 100)) + "%"
+            color: root.dim
+        }
+
+        Sep {}
+
+        // ---------- launcher ----------
+        PlasmaCore.Dialog {
+            id: launcher
+            visualParent: coreCell
+            location: Plasmoid.location
+            type: PlasmaCore.Dialog.PopupMenu
+            flags: Qt.WindowStaysOnTopHint
+            hideOnWindowDeactivate: true
+            visible: root.launcherOpen
+            onVisibleChanged: {
+                if (visible) {
+                    search.text = ""
+                    list.currentIndex = 0
+                    launcher.requestActivate()
+                    search.forceActiveFocus()
+                } else {
+                    root.launcherOpen = false
+                    root.armed = ""
+                }
+            }
+
+            mainItem: Rectangle {
+                width: 600
+                height: 560
+                color: "#000000"
+                border.color: "#8a8a8a"
+                border.width: 1
+
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.margins: 16
+                    spacing: 12
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Text {
+                            text: "CORE"
+                            color: root.ink
+                            font.family: "Doto"
+                            font.weight: Font.Black
+                            font.pixelSize: 34
+                        }
+                        Label { text: "  // launch"; color: root.dim; Layout.alignment: Qt.AlignBottom; Layout.bottomMargin: 6 }
+                        Item { Layout.fillWidth: true }
+                        Label {
+                            text: root.appMatches.length + " / " + root.apps.length + " apps"
+                            color: root.dim
+                            font.pixelSize: 10
+                            Layout.alignment: Qt.AlignBottom
+                            Layout.bottomMargin: 6
+                        }
+                    }
+
+                    Rectangle {
+                        Layout.fillWidth: true
+                        implicitHeight: 38
+                        color: "transparent"
+                        border.width: 1
+                        border.color: root.ink
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: 12
+                            anchors.rightMargin: 12
+                            spacing: 10
+                            Text { text: ""; color: root.dim; font.family: root.mono; font.pixelSize: 13 }
+                            TextInput {
+                                id: search
+                                Layout.fillWidth: true
+                                color: root.ink
+                                font.family: root.mono
+                                font.pixelSize: 14
+                                selectionColor: root.ink
+                                selectedTextColor: "#000000"
+                                clip: true
+                                onTextChanged: {
+                                    root.appQuery = text
+                                    list.currentIndex = 0
+                                }
+                                Keys.onDownPressed: list.incrementCurrentIndex()
+                                Keys.onUpPressed: list.decrementCurrentIndex()
+                                Keys.onEscapePressed: root.launcherOpen = false
+                                Keys.onReturnPressed: accept()
+                                Keys.onEnterPressed: accept()
+                                function accept() {
+                                    if (root.appMatches.length > 0)
+                                        root.launch(root.appMatches[Math.max(0, list.currentIndex)])
+                                    else if (text.trim()) {
+                                        root.run("qdbus6 org.kde.krunner /App org.kde.krunner.App.query " + root.shq(text.trim()))
+                                        root.launcherOpen = false
+                                    }
+                                }
+                                cursorDelegate: Rectangle {
+                                    width: 8
+                                    color: root.ink
+                                    SequentialAnimation on opacity {
+                                        loops: Animation.Infinite
+                                        running: search.activeFocus
+                                        NumberAnimation { to: 0; duration: 0 }
+                                        PauseAnimation { duration: 530 }
+                                        NumberAnimation { to: 1; duration: 0 }
+                                        PauseAnimation { duration: 530 }
+                                    }
+                                }
+                                Label {
+                                    anchors.fill: parent
+                                    text: "Escribe una aplicación..."
+                                    color: root.dim
+                                    visible: search.text.length === 0
+                                }
+                            }
+                        }
+                    }
+
+                    ListView {
+                        id: list
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        clip: true
+                        model: root.appMatches
+                        highlightMoveDuration: 0
+                        boundsBehavior: Flickable.StopAtBounds
+                        delegate: Rectangle {
+                            id: appRow
+                            required property var modelData
+                            required property int index
+                            readonly property bool current: ListView.isCurrentItem
+                            width: ListView.view.width
+                            height: 30
+                            color: current ? root.ink : "transparent"
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: 8
+                                anchors.rightMargin: 8
+                                spacing: 12
+                                Label {
+                                    text: root.pad(appRow.index + 1)
+                                    color: appRow.current ? "#000000" : root.dim
+                                    font.pixelSize: 10
+                                    Layout.preferredWidth: 26
+                                }
+                                Kirigami.Icon {
+                                    source: appRow.modelData.icon
+                                    implicitWidth: 18
+                                    implicitHeight: 18
+                                    layer.enabled: true
+                                    layer.effect: MultiEffect { saturation: -1; brightness: appRow.current ? -0.6 : 0 }
+                                }
+                                Text {
+                                    text: appRow.modelData.name
+                                    color: appRow.current ? "#000000" : root.ink
+                                    font.family: root.mono
+                                    font.pixelSize: 13
+                                    elide: Text.ElideRight
+                                    Layout.maximumWidth: 300
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: appRow.modelData.generic
+                                    color: appRow.current ? "#333333" : root.dim
+                                    font.family: root.mono
+                                    font.pixelSize: 11
+                                    elide: Text.ElideRight
+                                }
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onEntered: list.currentIndex = appRow.index
+                                onClicked: root.launch(appRow.modelData)
+                            }
+                        }
+                        Label {
+                            anchors.centerIn: parent
+                            visible: root.appMatches.length === 0
+                            text: "Sin apps · enter busca en krunner"
+                            color: root.dim
+                        }
+                    }
+
+                    Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: root.rule }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+                        Chip { text: " Lock"; onClicked: root.power("lock", "loginctl lock-session", false) }
+                        Chip { text: " Sleep"; onClicked: root.power("sleep", "systemctl suspend", false) }
+                        Chip {
+                            text: root.armed === "logout" ? "¿Seguro?" : " Logout"
+                            warn: root.armed === "logout"
+                            onClicked: root.power("logout", "qdbus6 org.kde.Shutdown /Shutdown logout", true)
+                        }
+                        Chip {
+                            text: root.armed === "reboot" ? "¿Seguro?" : " Reboot"
+                            warn: root.armed === "reboot"
+                            onClicked: root.power("reboot", "qdbus6 org.kde.Shutdown /Shutdown logoutAndReboot", true)
+                        }
+                        Chip {
+                            text: root.armed === "power" ? "¿Seguro?" : " Power"
+                            warn: root.armed === "power"
+                            onClicked: root.power("power", "qdbus6 org.kde.Shutdown /Shutdown logoutAndShutdown", true)
+                        }
+                        Item { Layout.fillWidth: true }
+                        Label { text: "↑↓ enter esc"; color: root.dim; font.pixelSize: 10 }
+                    }
+                }
+            }
+        }
+    }
+}
