@@ -123,6 +123,7 @@ if [[ -n $accent ]]; then "$CTL" accent "$accent"; fi
 mkdir -p ~/.local/bin ~/.local/share/applications
 ln -sf "$CTL" ~/.local/bin/core-ctl
 sed "s|@ROOT@|$ROOT|g" "$ROOT/settings/core-settings.desktop" >~/.local/share/applications/core-settings.desktop
+sed "s|@ROOT@|$ROOT|g" "$ROOT/installer/core-install.desktop" >~/.local/share/applications/core-install.desktop
 update-desktop-database ~/.local/share/applications 2>/dev/null || true
 
 msg="Listo. Cambia módulos y ajustes desde «Core Settings» en el menú, o con core-ctl."

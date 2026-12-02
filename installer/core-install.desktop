@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Core Installer
+Comment=Instalar o cambiar los módulos de Core Desktop
+Exec="@ROOT@/install.sh"
+Icon=system-software-install
+Categories=Settings;DesktopSettings;Qt;KDE;

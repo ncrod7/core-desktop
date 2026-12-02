@@ -141,8 +141,11 @@ update-apply)
         (load "$m"; log "aplicando $m"; apply) || log "falló $m"
     done
     a=$(get accent); [[ -z $a ]] || plasma-apply-colorscheme -a "$a" >/dev/null || true
-    f=~/.local/share/applications/core-settings.desktop
-    if [[ -f $f ]]; then sed "s|@ROOT@|$ROOT|g" "$ROOT/settings/core-settings.desktop" >"$f"; fi
+    # Refresca los lanzadores (y añade el del instalador a quien instaló antes de que existiera).
+    if [[ -f ~/.local/share/applications/core-settings.desktop ]]; then
+        sed "s|@ROOT@|$ROOT|g" "$ROOT/settings/core-settings.desktop" >~/.local/share/applications/core-settings.desktop
+        sed "s|@ROOT@|$ROOT|g" "$ROOT/installer/core-install.desktop" >~/.local/share/applications/core-install.desktop
+    fi
     log "actualizado" ;;
 capture)
     (($#)) || set -- "${ORDER[@]}"
@@ -197,7 +200,7 @@ uninstall)
         # --unneeded deja los que otro paquete necesite.
         ((${#pkgs[@]})) && { sudo pacman -Rnsu "${pkgs[@]}" || log "no se pudieron quitar los paquetes: ${pkgs[*]}"; }
     fi
-    rm -f ~/.local/bin/core-ctl ~/.local/share/applications/core-settings.desktop
+    rm -f ~/.local/bin/core-ctl ~/.local/share/applications/core-{settings,install}.desktop
     rm -rf "$CONF" "$STATE"
     log "desinstalado; puedes borrar $ROOT" ;;
 dir) echo "$ROOT" ;;
