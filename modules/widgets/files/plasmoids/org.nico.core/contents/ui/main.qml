@@ -315,6 +315,21 @@ PlasmoidItem {
         elide: Text.ElideRight
     }
 
+    // Barra de desplazamiento fina del color del acento (blanca si «Widgets en color» está apagado).
+    component Scroll: QQC2.ScrollBar {
+        id: bar
+        implicitWidth: 6
+    padding: 0
+    leftPadding: 0
+    rightPadding: 0
+    topPadding: 0
+    bottomPadding: 0
+    // Siempre visible si hay algo que desplazar (Qt la oculta hasta que haces scroll).
+    policy: QQC2.ScrollBar.AlwaysOn
+    visible: size < 1
+        contentItem: Rectangle { implicitWidth: 4; color: root.accent; opacity: bar.pressed || bar.hovered ? 1 : 0.75 }
+        background: Rectangle { color: root.shade(0.13) }
+    }
     component Tag: Label {
         color: root.dim
         font.pixelSize: 11
@@ -720,7 +735,7 @@ PlasmoidItem {
                             clip: true
                             visible: root.fileQuery.length < 2
                             model: folderModel
-                            QQC2.ScrollBar.vertical: QQC2.ScrollBar {}
+                            QQC2.ScrollBar.vertical: Scroll {}
                             delegate: FileRow {
                                 required property string fileName
                                 required property string filePath
@@ -739,7 +754,7 @@ PlasmoidItem {
                             clip: true
                             visible: root.fileQuery.length >= 2
                             model: root.fileResults
-                            QQC2.ScrollBar.vertical: QQC2.ScrollBar {}
+                            QQC2.ScrollBar.vertical: Scroll {}
                             delegate: FileRow {
                                 required property var modelData
                                 name: modelData.name

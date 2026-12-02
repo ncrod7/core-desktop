@@ -5,3 +5,4 @@ Rule 1.0 Rule.qml
 Chip 1.0 Chip.qml
 Field 1.0 Field.qml
 Select 1.0 Select.qml
+Scroll 1.0 Scroll.qml

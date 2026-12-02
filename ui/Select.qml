@@ -74,7 +74,7 @@ Rectangle {
                 clip: true
                 model: select.model.filter(o => o.toLowerCase().includes(filter.text.toLowerCase()))
                 boundsBehavior: Flickable.StopAtBounds
-                QQC2.ScrollBar.vertical: QQC2.ScrollBar {}
+                QQC2.ScrollBar.vertical: Scroll {}
                 delegate: Rectangle {
                     id: item
                     required property string modelData

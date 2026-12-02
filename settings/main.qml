@@ -238,7 +238,7 @@ QQC2.ApplicationWindow {
                         Layout.fillHeight: true
                         contentHeight: form.implicitHeight
                         clip: true
-                        QQC2.ScrollBar.vertical: QQC2.ScrollBar {}
+                        QQC2.ScrollBar.vertical: Scroll {}
 
                         GridLayout {
                             id: form
