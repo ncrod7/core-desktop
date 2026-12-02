@@ -155,12 +155,12 @@ capture() {
     printf 'DEPS+=(%s)\n' "$(printf '%s\n' "${deps[@]}" | grep -v '^$' | grep -vx 'plasma-workspace\|plasma-desktop' | sort -u | tr '\n' ' ')" >"$D/deps.conf"
 }
 
-DEPS=(jq python python-numpy)
+DEPS=(jq python python-numpy sqlite)
 if [[ -f $D/deps.conf ]]; then source "$D/deps.conf"; fi
 
 # Paneles de cada widget que se pueden ocultar (clave de su config, sin el "show"); los visibles ocupan el hueco.
 PANELS_CORE=(Notes:"Notas y tareas" Files:"Archivos" Weather:"Tiempo" Links:"Enlaces" Sys:"Sistema" Map:"Mapa de Obsidian")
-PANELS_HUD=(Calendar:"Calendario" System:"Sistema" Weather:"Tiempo" Media:"Música" Claude:"Claude" Top:"Procesos")
+PANELS_HUD=(Calendar:"Calendario" System:"Sistema" Weather:"Tiempo" Media:"Música" Claude:"Claude" Opencode:"OpenCode (si está instalado)" Top:"Procesos")
 SETTINGS=("city|text|Ciudad del tiempo" "vault|folder|Bóveda de Obsidian")
 for p in "${PANELS_CORE[@]}"; do SETTINGS+=("core.show${p%%:*}|bool|Dashboard · ${p#*:}"); done
 for p in "${PANELS_HUD[@]}"; do SETTINGS+=("corehud.show${p%%:*}|bool|HUD · ${p#*:}"); done

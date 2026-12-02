@@ -6,7 +6,7 @@ Escritorio KDE Plasma 6 monocromo, estilo HUD, empaquetado como tema modular: ca
 
 ![Core Dashboard](docs/dashboard.png)
 
-**Core HUD** (segunda pantalla): reloj, calendario, gráficas de CPU y RAM, previsión del tiempo, música, sesión de Claude Code y procesos.
+**Core HUD** (segunda pantalla): reloj, calendario, gráficas de CPU y RAM, previsión del tiempo, música, mascotas de Claude Code y de opencode (un fantasma que solo aparece si tienes opencode; las dos reaccionan a lo que hace el agente en la terminal, VS Code o la app de escritorio) y procesos.
 
 ![Core HUD](docs/hud.png)
 

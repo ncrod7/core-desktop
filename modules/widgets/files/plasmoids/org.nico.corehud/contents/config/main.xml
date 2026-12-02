@@ -12,6 +12,7 @@
     <entry name="showWeather" type="Bool"><default>true</default></entry>
     <entry name="showMedia" type="Bool"><default>true</default></entry>
     <entry name="showClaude" type="Bool"><default>true</default></entry>
+    <entry name="showOpencode" type="Bool"><default>true</default></entry>
     <entry name="showTop" type="Bool"><default>true</default></entry>
   </group>
 </kcfg>
