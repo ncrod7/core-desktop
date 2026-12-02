@@ -289,28 +289,42 @@ PlasmoidItem {
         }
     }
 
-    component Chip: Rectangle {
-        id: chipItem
-        property alias text: chipLabel.text
+    // Botón del pie del lanzador: icono sobre texto, todos del mismo ancho.
+    component Tile: Rectangle {
+        id: tile
+        property string glyph
+        property string text
         property bool warn: false
+        property bool featured: false
+        readonly property bool hot: tileMouse.containsMouse || activeFocus
+        readonly property color tone: warn ? root.alert : featured ? root.accent : root.ink
+        readonly property color fg: warn || hot ? root.bg : featured ? root.accent : root.ink
         signal clicked()
-        implicitWidth: chipLabel.implicitWidth + 16
-        implicitHeight: 22
-        color: warn ? root.ink : (chipMouse.containsMouse ? root.ink : root.chip)
-        border.width: warn ? 2 : 0
-        border.color: root.alert
-        Label {
-            id: chipLabel
+        Layout.fillWidth: true
+        Layout.preferredWidth: 1
+        implicitHeight: 46
+        color: warn || hot ? tone : "transparent"
+        border.width: 1
+        border.color: warn || hot || featured ? tone : root.rule
+        activeFocusOnTab: true
+        Accessible.role: Accessible.Button
+        Accessible.name: text
+        Accessible.onPressAction: clicked()
+        Keys.onReturnPressed: clicked()
+        Keys.onSpacePressed: clicked()
+        Keys.onEscapePressed: root.launcherOpen = false
+        Column {
             anchors.centerIn: parent
-            color: root.bg
-            font.pixelSize: 10
+            spacing: 3
+            Text { anchors.horizontalCenter: parent.horizontalCenter; text: tile.glyph; color: tile.fg; font.family: root.mono; font.pixelSize: 15 }
+            Label { anchors.horizontalCenter: parent.horizontalCenter; text: tile.text; color: tile.fg; font.pixelSize: 9 }
         }
         MouseArea {
-            id: chipMouse
+            id: tileMouse
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onClicked: chipItem.clicked()
+            onClicked: tile.clicked()
         }
     }
 
@@ -562,6 +576,7 @@ PlasmoidItem {
                                     visible: search.text.length === 0
                                 }
                             }
+                            Label { text: "↑↓ enter esc"; color: root.dim; font.pixelSize: 10 }
                         }
                     }
 
@@ -637,25 +652,34 @@ PlasmoidItem {
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 8
-                        Chip { text: " Lock"; onClicked: root.power("lock", "loginctl lock-session", false) }
-                        Chip { text: " Sleep"; onClicked: root.power("sleep", "systemctl suspend", false) }
-                        Chip {
-                            text: root.armed === "logout" ? "¿Seguro?" : " Logout"
+                        Tile { glyph: "\uf023"; text: "Lock"; onClicked: root.power("lock", "loginctl lock-session", false) }
+                        Tile { glyph: "\uf186"; text: "Sleep"; onClicked: root.power("sleep", "systemctl suspend", false) }
+                        Tile {
+                            glyph: "\uf2f5"
+                            text: root.armed === "logout" ? "¿Seguro?" : "Logout"
                             warn: root.armed === "logout"
                             onClicked: root.power("logout", "qdbus6 org.kde.Shutdown /Shutdown logout", true)
                         }
-                        Chip {
-                            text: root.armed === "reboot" ? "¿Seguro?" : " Reboot"
+                        Tile {
+                            glyph: "\uf021"
+                            text: root.armed === "reboot" ? "¿Seguro?" : "Reboot"
                             warn: root.armed === "reboot"
                             onClicked: root.power("reboot", "qdbus6 org.kde.Shutdown /Shutdown logoutAndReboot", true)
                         }
-                        Chip {
-                            text: root.armed === "power" ? "¿Seguro?" : " Power"
+                        // Solo si eac-setup creó su entrada. Sin confirmación propia: la contraseña de pkexec permite cancelar.
+                        Tile {
+                            visible: root.apps.some(a => a.file === "cachyos-eac-boot.desktop")
+                            glyph: "\uf132"
+                            text: "Reboot EAC"
+                            featured: true
+                            onClicked: root.power("eac", "pkexec /usr/bin/eac-setup boot", false)
+                        }
+                        Tile {
+                            glyph: "\uf011"
+                            text: root.armed === "power" ? "¿Seguro?" : "Power"
                             warn: root.armed === "power"
                             onClicked: root.power("power", "qdbus6 org.kde.Shutdown /Shutdown logoutAndShutdown", true)
                         }
-                        Item { Layout.fillWidth: true }
-                        Label { text: "↑↓ enter esc"; color: root.dim; font.pixelSize: 10 }
                     }
                 }
             }
