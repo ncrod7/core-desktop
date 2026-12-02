@@ -7,5 +7,11 @@
     <entry name="city" type="String"><default>Madrid</default></entry>
     <entry name="latitude" type="Double"><default>40.42</default></entry>
     <entry name="longitude" type="Double"><default>-3.70</default></entry>
+    <entry name="showCalendar" type="Bool"><default>true</default></entry>
+    <entry name="showSystem" type="Bool"><default>true</default></entry>
+    <entry name="showWeather" type="Bool"><default>true</default></entry>
+    <entry name="showMedia" type="Bool"><default>true</default></entry>
+    <entry name="showClaude" type="Bool"><default>true</default></entry>
+    <entry name="showTop" type="Bool"><default>true</default></entry>
   </group>
 </kcfg>

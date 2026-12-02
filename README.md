@@ -31,13 +31,22 @@ El instalador pregunta qué módulos quieres, si quieres un color de acento y de
 | `look` | Esquema de color Core, estilo Darkly, tema de Plasma, iconos, cursor, fuentes JetBrainsMono Nerd Font y decoración Monochrome |
 | `widgets` | Paneles y widgets: Core Bar, Core HUD y Core Dashboard, con la fuente Doto (OFL) |
 | `wallpaper` | Fondo animado Faulty Terminal en el escritorio y en la pantalla de bloqueo |
+| `lockscreen` | Pantalla de bloqueo con reloj de puntos (fuente Ndot) y rejilla animada que se ilumina bajo el ratón. Modifica el bloqueo de Plasma en `/usr/share`, así que pide contraseña de administrador; un hook de pacman lo vuelve a aplicar cuando se actualiza `plasma-desktop` |
 | `terminal` | Perfil de Konsole, fish, btop, fastfetch y starship |
 
 Antes de aplicar un módulo se guarda una copia de lo que sustituye (en `~/.local/state/core-desktop/backup/`). Al desactivarlo, esa copia vuelve a su sitio.
 
 ## Ajustes
 
-**Core Settings** aparece en el menú de aplicaciones. Desde ahí puedes activar o desactivar módulos, elegir el color de acento, volver a aplicar el tema y guardar tu escritorio actual en el tema.
+**Core Settings** aparece en el menú de aplicaciones. Desde ahí puedes activar o desactivar módulos, volver a aplicar el tema y guardar tu escritorio actual en el tema. El botón de ajustes de cada módulo abre sus opciones:
+
+| Módulo | Ajustes |
+|---|---|
+| `look` | Color de acento, esquema de color, fuente del sistema, tamaño de letra y fuente monoespaciada |
+| `widgets` | Ciudad del tiempo, bóveda de Obsidian y qué paneles enseñan el Dashboard y el HUD (los visibles ocupan el hueco de los ocultos) |
+| `wallpaper` | Color, velocidad, brillo, glitch, líneas de barrido y curvatura |
+| `lockscreen` | Estilo del reloj (puntos, simple, apilado), tamaño, fecha, fuente y colores; rejilla (activar, colores, celda y velocidad) y color de fondo |
+| `terminal` | Tamaño de letra de Konsole |
 
 Lo mismo desde la terminal:
 
@@ -48,6 +57,8 @@ core-ctl disable terminal     # lo quita y restaura lo anterior
 core-ctl accent '#15c3a7'     # cambia el color de acento
 core-ctl city Sevilla         # ciudad del tiempo (Dashboard y HUD)
 core-ctl vault ~/Notas        # bóveda de Obsidian del Dashboard
+core-ctl settings lockscreen  # ajustes de un módulo y su valor
+core-ctl set lockscreen gridColor '#15c3a7'
 core-ctl capture              # copia tu escritorio actual al tema
 ```
 
@@ -77,6 +88,11 @@ DEPS=(paquete1 paquete2)   # paquetes de pacman o AUR
 apply()   { …; }           # aplica $D (los ficheros del módulo) al escritorio
 remove()  { …; }           # deshace apply (normalmente: restore)
 capture() { …; }           # copia el escritorio actual a $D
+
+# Opcional: ajustes para Core Settings (tipos: color, bool, text, folder, font, number:min:max:paso)
+SETTINGS=("clave|color|Etiqueta")
+setting_get() { …; }       # imprime el valor de $1
+setting_set() { …; }       # guarda $2 en $1 (ya validado por core-ctl)
 ```
 
 `core-ctl` lo carga con `set -euo pipefail`, y desde el módulo están disponibles `backup <rutas relativas a $HOME…>` (guarda el original una sola vez), `restore` y `log`. Para que el módulo se aplique, añade su nombre a `ORDER` en `core-ctl`.

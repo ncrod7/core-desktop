@@ -80,3 +80,36 @@ capture() {
         printf 'DEPS=(%s)\n' "$(printf '%s\n' "${deps[@]}" | grep -v '^$' | sort -u | tr '\n' ' ')"
     } >"$D/theme.conf"
 }
+
+schemes() { find /usr/share/color-schemes ~/.local/share/color-schemes -name '*.colors' -printf '%f\n' 2>/dev/null | sed 's/\.colors$//' | sort -u | paste -sd,; }
+SETTINGS=(
+    "accent|color|Color de acento"
+    "ColorScheme|choice:$(schemes)|Esquema de color"
+    "font|font|Fuente del sistema"
+    "fontSize|number:6:20:1|Tamaño de letra"
+    "fixed|font|Fuente monoespaciada"
+)
+# Las fuentes son "familia,tamaño,…" en kdeglobals: font y fontSize cambian un campo de la misma clave.
+font_field() { case $1 in font | fixed) echo 1 ;; fontSize) echo 2 ;; esac; }
+font_key() { [[ $1 == fixed ]] && echo fixed || echo font; }
+setting_get() {
+    case $1 in
+    accent) get accent ;;
+    ColorScheme) kr kdeglobals General ColorScheme ;;
+    *) kr kdeglobals General "$(font_key "$1")" | cut -d, -f"$(font_field "$1")" ;;
+    esac
+}
+setting_set() {
+    case $1 in
+    accent) "$ROOT/core-ctl" accent "$2" ;;
+    ColorScheme)
+        plasma-apply-colorscheme "$2" >/dev/null
+        local a; a=$(get accent); [[ -z $a ]] || plasma-apply-colorscheme -a "$a" >/dev/null ;;
+    *)
+        local k f; k=$(font_key "$1"); f=$(kr kdeglobals General "$k")
+        [[ -n $f ]] || f="Noto Sans,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
+        kw kdeglobals General "$k" "$(awk -F, -v OFS=, -v n="$(font_field "$1")" -v s="$2" '{ $n = s; print }' <<<"$f")"
+        # Avisa a las aplicaciones abiertas de que cambió la fuente (FontChanged = 1).
+        dbus-send --type=signal /KGlobalSettings org.kde.KGlobalSettings.notifyChange int32:1 int32:0 ;;
+    esac
+}

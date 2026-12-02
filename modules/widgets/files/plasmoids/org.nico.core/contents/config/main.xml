@@ -14,5 +14,11 @@
     <entry name="longitude" type="Double"><default>-3.70</default></entry>
     <entry name="vaultPath" type="String"><default></default></entry>
     <entry name="vaultName" type="String"><default></default></entry>
+    <entry name="showNotes" type="Bool"><default>true</default></entry>
+    <entry name="showFiles" type="Bool"><default>true</default></entry>
+    <entry name="showWeather" type="Bool"><default>true</default></entry>
+    <entry name="showLinks" type="Bool"><default>true</default></entry>
+    <entry name="showSys" type="Bool"><default>true</default></entry>
+    <entry name="showMap" type="Bool"><default>true</default></entry>
   </group>
 </kcfg>

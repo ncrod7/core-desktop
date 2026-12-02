@@ -529,9 +529,11 @@ PlasmoidItem {
                 Rule { Layout.topMargin: 20 }
 
                 RowLayout {
+                    visible: root.cfg.showNotes
                     Layout.fillWidth: true
                     Layout.preferredHeight: 130
-                    Layout.maximumHeight: 130
+                    Layout.maximumHeight: root.cfg.showFiles ? 130 : Infinity
+                    Layout.fillHeight: !root.cfg.showFiles
                     Layout.topMargin: 8
                     spacing: 40
 
@@ -627,10 +629,13 @@ PlasmoidItem {
                     }
                 }
 
-                Rule {}
+                Item { Layout.fillHeight: true; visible: !root.cfg.showFiles && !root.cfg.showNotes }
+
+                Rule { visible: root.cfg.showFiles }
 
                 // FILES
                 RowLayout {
+                    visible: root.cfg.showFiles
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     spacing: 8
@@ -769,6 +774,7 @@ PlasmoidItem {
                 }
 
                 RowLayout {
+                    visible: root.cfg.showWeather
                     spacing: 16
                     Rectangle {
                         implicitWidth: 58
@@ -793,6 +799,7 @@ PlasmoidItem {
 
                 // PRI
                 RowLayout {
+                    visible: root.cfg.showLinks
                     Layout.fillWidth: true
                     Layout.topMargin: 36
                     spacing: 8
@@ -833,6 +840,7 @@ PlasmoidItem {
 
                 // SEC
                 RowLayout {
+                    visible: root.cfg.showLinks
                     Layout.fillWidth: true
                     Layout.topMargin: 24
                     spacing: 8
@@ -869,6 +877,7 @@ PlasmoidItem {
 
                 // SYS
                 RowLayout {
+                    visible: root.cfg.showSys
                     Layout.fillWidth: true
                     Layout.topMargin: 24
                     spacing: 8
@@ -886,6 +895,7 @@ PlasmoidItem {
 
                 // MAP (Obsidian graph)
                 RowLayout {
+                    visible: root.cfg.showMap
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.topMargin: 16
@@ -1027,6 +1037,8 @@ PlasmoidItem {
                     }
                 }
 
+                Item { Layout.fillHeight: true; visible: !root.cfg.showMap }
+
                 // add-link form
                 RowLayout {
                     Layout.fillWidth: true
@@ -1059,8 +1071,8 @@ PlasmoidItem {
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 12
-                    Chip { text: "Add link"; active: root.addingLink; onClicked: { root.addingLink = !root.addingLink; root.editLinks = false } }
-                    Chip { text: root.editLinks ? "Done" : "Edit links"; active: root.editLinks; onClicked: { root.editLinks = !root.editLinks; root.addingLink = false } }
+                    Chip { visible: root.cfg.showLinks; text: "Add link"; active: root.addingLink; onClicked: { root.addingLink = !root.addingLink; root.editLinks = false } }
+                    Chip { visible: root.cfg.showLinks; text: root.editLinks ? "Done" : "Edit links"; active: root.editLinks; onClicked: { root.editLinks = !root.editLinks; root.addingLink = false } }
                     Item { Layout.fillWidth: true }
                     Ring {}
                     Label { text: "Sys online"; color: root.dim; font.pixelSize: 10 }

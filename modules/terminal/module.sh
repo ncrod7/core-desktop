@@ -33,3 +33,12 @@ capture() {
     done
     printf 'DEPS+=(%s)\n' "$(printf '%s\n' "${deps[@]}" | grep -v '^$' | sort -u | tr '\n' ' ')" >"$D/deps.conf"
 }
+
+SETTINGS=("fontSize|number:6:32:1|Tamaño de letra")
+profile() { echo ~/.local/share/konsole/"$(kreadconfig6 --file konsolerc --group 'Desktop Entry' --key DefaultProfile)"; }
+setting_get() { kreadconfig6 --file "$(profile)" --group Appearance --key Font | cut -d, -f2; }
+# La fuente es "familia,tamaño,…": solo cambia el segundo campo.
+setting_set() {
+    local f; f=$(kreadconfig6 --file "$(profile)" --group Appearance --key Font)
+    kwriteconfig6 --file "$(profile)" --group Appearance --key Font "$(awk -F, -v OFS=, -v s="$2" '{ $2 = s; print }' <<<"$f")"
+}

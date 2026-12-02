@@ -12,6 +12,7 @@ PlasmoidItem {
     readonly property string mono: "JetBrainsMono Nerd Font Mono"
     readonly property string pixel: "Doto"
     readonly property color ink: "#e6e6e6"
+    readonly property var cfg: Plasmoid.configuration
     readonly property color dim: "#707070"
     readonly property color rule: "#3c3c3c"
     readonly property color chip: "#bdbdbd"
@@ -634,16 +635,18 @@ PlasmoidItem {
                 }
             }
 
-            Rule {}
+            Rule { visible: (cfg.showCalendar || cfg.showSystem || cfg.showWeather) || (cfg.showMedia || cfg.showClaude || cfg.showTop) }
 
             // ===== MIDDLE: calendar · system · weather =====
             RowLayout {
+                visible: (cfg.showCalendar || cfg.showSystem || cfg.showWeather)
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 spacing: 36
 
                 // CAL
                 ColumnLayout {
+                    visible: cfg.showCalendar
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.preferredWidth: 1
@@ -699,10 +702,11 @@ PlasmoidItem {
                     }
                 }
 
-                VRule {}
+                VRule { visible: cfg.showCalendar && (cfg.showSystem || cfg.showWeather) }
 
                 // SYS
                 ColumnLayout {
+                    visible: cfg.showSystem
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.preferredWidth: 1
@@ -741,10 +745,11 @@ PlasmoidItem {
                     }
                 }
 
-                VRule {}
+                VRule { visible: cfg.showSystem && cfg.showWeather }
 
                 // WX
                 ColumnLayout {
+                    visible: cfg.showWeather
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.preferredWidth: 1
@@ -806,26 +811,31 @@ PlasmoidItem {
                 }
             }
 
-            Rule {}
+            Rule { visible: (cfg.showCalendar || cfg.showSystem || cfg.showWeather) && (cfg.showMedia || cfg.showClaude || cfg.showTop) }
 
             // ===== BOTTOM: music · top =====
             RowLayout {
+                visible: (cfg.showMedia || cfg.showClaude || cfg.showTop)
                 Layout.fillWidth: true
                 Layout.preferredHeight: 200
+                Layout.fillHeight: !(cfg.showCalendar || cfg.showSystem || cfg.showWeather)
                 spacing: 36
 
                 RowLayout {
+                    visible: cfg.showMedia || cfg.showClaude
                     Layout.fillWidth: true
                     Layout.preferredWidth: 1
                     spacing: 24
-                    Tag { text: "Now"; Layout.alignment: Qt.AlignTop }
+                    Tag { visible: cfg.showMedia; text: "Now"; Layout.alignment: Qt.AlignTop }
 
                     ColumnLayout {
+                        visible: cfg.showMedia
                         id: music
                         readonly property bool hasTrack: root.player !== null && root.player.track !== ""
                         readonly property bool hasLength: root.player !== null && root.player.length > 0
                         readonly property bool volumeVisible: root.now - root.volumeShownAt < 1500
                         Layout.preferredWidth: 520
+                        Layout.fillWidth: !cfg.showClaude
                         Layout.fillHeight: true
                         spacing: 10
 
@@ -1048,10 +1058,11 @@ PlasmoidItem {
                         Item { Layout.fillHeight: true }
                     }
 
-                    VRule {}
+                    VRule { visible: cfg.showMedia && cfg.showClaude }
 
                     // Claude mascot: reacts to CLI, VS Code and Desktop activity
                     ColumnLayout {
+                        visible: cfg.showClaude
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         spacing: 2
@@ -1145,9 +1156,10 @@ PlasmoidItem {
                     }
                 }
 
-                VRule {}
+                VRule { visible: (cfg.showMedia || cfg.showClaude) && cfg.showTop }
 
                 RowLayout {
+                    visible: cfg.showTop
                     Layout.fillWidth: true
                     Layout.preferredWidth: 1
                     spacing: 24

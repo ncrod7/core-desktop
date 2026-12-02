@@ -1,0 +1,10 @@
+[Trigger]
+Type = Package
+Operation = Install
+Operation = Upgrade
+Target = plasma-desktop
+
+[Action]
+Description = Core Desktop: reaplicando el reloj y el fondo de la pantalla de bloqueo
+When = PostTransaction
+Exec = /usr/local/bin/core-lock-patch

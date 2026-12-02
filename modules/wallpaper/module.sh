@@ -33,3 +33,22 @@ capture() {
     cp -a ~/.local/share/plasma/wallpapers/"$cur" "$D/"
     echo "PLUGIN=$cur" >"$D/wallpaper.conf"
 }
+
+# Se guardan en la config del fondo de cada escritorio y en la del bloqueo.
+SETTINGS=(
+    "TintColor|color|Color"
+    "Speed|number:0:2:0.1|Velocidad"
+    "Brightness|number:0:1.5:0.05|Brillo"
+    "Glitch|number:0:2:0.1|Glitch"
+    "Scanline|number:0:1:0.05|Líneas de barrido"
+    "Curvature|number:0:0.5:0.05|Curvatura"
+)
+GREETER_WP=(--file kscreenlockerrc --group Greeter --group Wallpaper --group "$PLUGIN" --group General)
+setting_get() {
+    local def; def=$(sed -n "/name=\"$1\"/,/<default>/ s|.*<default>\(.*\)</default>.*|\1|p" "$D/$PLUGIN/contents/config/main.xml")
+    kreadconfig6 "${GREETER_WP[@]}" --key "$1" --default "$def"
+}
+setting_set() {
+    kwriteconfig6 "${GREETER_WP[@]}" --key "$1" -- "$2"
+    shell_js "desktops().forEach(function (d) { d.currentConfigGroup = ['Wallpaper', '$PLUGIN', 'General']; d.writeConfig('$1', '$2'); d.reloadConfig() })" >/dev/null
+}

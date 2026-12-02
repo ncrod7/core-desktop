@@ -1,0 +1,103 @@
+#!/usr/bin/python3
+# Pantalla de bloqueo de Core Desktop: parchea el bloqueo del shell de Plasma (reloj DotClock y
+# fondo ShapeGrid, configurables desde kscreenlockerrc). Necesita root.
+#   core-lock-patch                  reaplica el parche (lo llama el hook de pacman)
+#   core-lock-patch install <dir>    instala script, QML y hook desde <dir> y parchea
+#   core-lock-patch remove           deja el bloqueo original y borra lo instalado
+import os, shutil, sys
+
+# CORE_LOCK_ROOT solo para los tests: todo se escribe bajo ese directorio.
+R = os.environ.get("CORE_LOCK_ROOT", "")
+LOCK = R + "/usr/share/plasma/shells/org.kde.plasma.desktop/contents/lockscreen"
+SHARE = R + "/usr/local/share/core-desktop/lock"
+BIN = R + "/usr/local/bin/core-lock-patch"
+HOOK = R + "/etc/pacman.d/hooks/core-lock.hook"
+QML = ("DotClock.qml", "ShapeGrid.qml")
+
+ENTRIES = [
+    ("backgroundColor", "Color", "#0c0c0c"),
+    ("showGrid", "Bool", "true"),
+    ("gridColor", "Color", "#2a2a2a"),
+    ("hoverColor", "Color", "#ffffff"),
+    ("cellSize", "Int", "40"),
+    ("gridSpeed", "Double", "0.5"),
+    ("clockFont", "String", "Ndot 57"),
+    ("clockColor", "Color", "#ffffff"),
+    ("clockStyle", "String", "puntos"),
+    ("clockScale", "Double", "1"),
+    ("showDate", "Bool", "true"),
+]
+
+# (fichero, marca de parcheado, [(texto original, sustituto)])
+PATCHES = [
+    ("LockScreenUi.qml", "ShapeGrid", [
+        ("        Clock {\n            id: clock", "        DotClock {\n            id: clock"),
+        ("            Component.onCompleted: source = wallpaper\n        }\n",
+         "            Component.onCompleted: source = wallpaper\n        }\n\n"
+         "        Rectangle {\n            anchors.fill: parent\n            color: config.backgroundColor\n        }\n\n"
+         "        ShapeGrid {\n            id: shapeGrid\n            anchors.fill: parent\n"
+         "            visible: config.showGrid\n            cellSize: config.cellSize\n            speed: config.gridSpeed\n"
+         "            lineColor: config.gridColor\n            hoverColor: config.hoverColor\n        }\n"),
+        ("        onPositionChanged: {\n            uiVisible = seenPositionChange;",
+         "        onExited: shapeGrid.active = false\n        onPositionChanged: mouse => {\n"
+         "            shapeGrid.pointer = Qt.point(mouse.x, mouse.y);\n            shapeGrid.active = true;\n"
+         "            uiVisible = seenPositionChange;"),
+    ]),
+    ("config.xml", "clockFont", [
+        ("  </group>\n", "".join(
+            f'    <entry name="{n}" type="{t}">\n      <default>{d}</default>\n    </entry>\n' for n, t, d in ENTRIES)
+         + "  </group>\n"),
+    ]),
+]
+
+
+def patch():
+    out = {}
+    for name, mark, edits in PATCHES:
+        f = os.path.join(LOCK, name)
+        s = open(f).read()
+        # Sin marca es el fichero del paquete (recién instalado o actualizado): pasa a ser el original.
+        if mark not in s:
+            shutil.copy2(f, f + ".orig")
+        s = open(f + ".orig").read()
+        for old, new in edits:
+            if s.count(old) != 1:
+                sys.exit(f"core-lock-patch: {name} ha cambiado en esta versión de Plasma; no se aplica el parche")
+            s = s.replace(old, new)
+        out[f] = s
+    for name in QML:
+        shutil.copy2(os.path.join(SHARE, name), os.path.join(LOCK, name))
+    for f, s in out.items():
+        open(f, "w").write(s)
+
+
+def unpatch():
+    for name, _, _ in PATCHES:
+        f = os.path.join(LOCK, name)
+        if os.path.exists(f + ".orig"):
+            os.replace(f + ".orig", f)
+    for name in QML:
+        if os.path.exists(os.path.join(LOCK, name)):
+            os.remove(os.path.join(LOCK, name))
+
+
+cmd = sys.argv[1] if len(sys.argv) > 1 else "patch"
+if cmd == "install":
+    src = sys.argv[2]
+    os.makedirs(SHARE, exist_ok=True)
+    os.makedirs(os.path.dirname(HOOK), exist_ok=True)
+    os.makedirs(os.path.dirname(BIN), exist_ok=True)
+    for name in QML:
+        shutil.copy(os.path.join(src, name), SHARE)
+    shutil.copy(os.path.join(src, "core-lock.hook"), HOOK)
+    shutil.copy(os.path.join(src, "core-lock-patch"), BIN)
+    os.chmod(BIN, 0o755)
+    patch()
+elif cmd == "remove":
+    unpatch()
+    for p in (HOOK, BIN):
+        if os.path.exists(p):
+            os.remove(p)
+    shutil.rmtree(SHARE, ignore_errors=True)
+else:
+    patch()

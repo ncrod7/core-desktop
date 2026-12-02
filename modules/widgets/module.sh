@@ -66,10 +66,13 @@ write_user_config() {
     [[ -f $rc ]] || return 0
     while read -r c a p; do
         local keys=(city latitude longitude)
+        local w=(kwriteconfig6 --file "$rc" --group Containments --group "$c" --group Applets --group "$a" --group Configuration --group General)
         [[ $p == org.nico.core ]] && keys+=(vault)
+        for k in $(sed -n "s/^${p#org.nico.}\.\(show[A-Za-z]*\)=.*/\1/p" "$STATE_FILE" 2>/dev/null); do
+            "${w[@]}" --key "$k" "$(get "${p#org.nico.}.$k")"
+        done
         for k in "${keys[@]}"; do
             v=$(get "$k"); [[ -n $v ]] || continue
-            local w=(kwriteconfig6 --file "$rc" --group Containments --group "$c" --group Applets --group "$a" --group Configuration --group General)
             if [[ $k == vault ]]; then
                 "${w[@]}" --key vaultPath -- "$v"; "${w[@]}" --key vaultName -- "$(basename "$v")"
             else
@@ -154,3 +157,18 @@ capture() {
 
 DEPS=(jq python python-numpy)
 if [[ -f $D/deps.conf ]]; then source "$D/deps.conf"; fi
+
+# Paneles de cada widget que se pueden ocultar (clave de su config, sin el "show"); los visibles ocupan el hueco.
+PANELS_CORE=(Notes:"Notas y tareas" Files:"Archivos" Weather:"Tiempo" Links:"Enlaces" Sys:"Sistema" Map:"Mapa de Obsidian")
+PANELS_HUD=(Calendar:"Calendario" System:"Sistema" Weather:"Tiempo" Media:"Música" Claude:"Claude" Top:"Procesos")
+SETTINGS=("city|text|Ciudad del tiempo" "vault|folder|Bóveda de Obsidian")
+for p in "${PANELS_CORE[@]}"; do SETTINGS+=("core.show${p%%:*}|bool|Dashboard · ${p#*:}"); done
+for p in "${PANELS_HUD[@]}"; do SETTINGS+=("corehud.show${p%%:*}|bool|HUD · ${p#*:}"); done
+
+setting_get() { local v; v=$(get "$1"); [[ $1 == *.show* ]] && echo "${v:-true}" || echo "$v"; }
+setting_set() {
+    if [[ $1 != *.show* ]]; then "$ROOT/core-ctl" "$1" "$2"; return; fi
+    set_ "$1" "$2"
+    shell_js evaluateScript "desktops().forEach(function (d) { d.widgets('org.nico.${1%%.*}').forEach(function (w) {
+        w.currentConfigGroup = ['General']; w.writeConfig('${1#*.}', $2); w.reloadConfig() }) })" >/dev/null
+}
