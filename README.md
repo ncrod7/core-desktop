@@ -61,7 +61,7 @@ Antes de aplicar un módulo se guarda una copia de lo que sustituye (en `~/.loca
 | `look` | Color de acento, esquema de color (también lo siguen Core Bar, Core HUD, Core Dashboard y Core Settings), fuente del sistema, tamaño de letra y fuente monoespaciada |
 | `widgets` | Ciudad del tiempo, bóveda de Obsidian, qué paneles enseñan el Dashboard y el HUD (los visibles ocupan el hueco de los ocultos) y «Widgets en color» |
 | `wallpaper` | Color, velocidad, brillo, glitch, líneas de barrido y curvatura |
-| `lockscreen` | Estilo del reloj (puntos, simple, apilado), tamaño, fecha, fuente y colores; rejilla (activar, colores, celda y velocidad) y color de fondo |
+| `lockscreen` | Estilo del reloj (puntos, simple, apilado), tamaño, fecha, fuente (desplegable con las instaladas; Doto, que instala `widgets`, da los cuadrados del reloj del HUD) y colores; rejilla (activar, colores, celda y velocidad) y color de fondo |
 | `terminal` | Tamaño de letra de Konsole |
 
 Los cambios de esquema de color se aplican también a Core Bar, Core HUD, Core Dashboard y Core Settings, así que cualquier esquema (también los claros) queda legible.

@@ -275,7 +275,7 @@ QQC2.ApplicationWindow {
                                     required property int index
                                     Layout.row: index
                                     Layout.column: 1
-                                    Layout.fillWidth: ["choice", "font", "text"].includes(modelData.type)
+                                    Layout.fillWidth: ["choice", "text"].includes(modelData.type)
                                     Layout.alignment: Qt.AlignLeft | Qt.AlignVCenter
                                     enabled: busy === 0
                                     sourceComponent: ({ color: colorField, bool: boolField, number: numberField, folder: folderField, font: fontField, choice: choiceField })[modelData.type] || textField
@@ -352,15 +352,17 @@ QQC2.ApplicationWindow {
                                         id: fontField
                                         RowLayout {
                                             spacing: 10
-                                            Field {
-                                                id: fontInput
-                                                text: row.modelData.value
-                                                onAccepted: root.save(row.modelData.key, text)
+                                            Select {
+                                                model: Qt.fontFamilies()
+                                                value: row.modelData.value
+                                                fontPreview: true
+                                                onActivated: v => root.save(row.modelData.key, v)
                                             }
                                             Text {
                                                 text: "Aa 12:34"
                                                 color: root.ink
-                                                font.family: fontInput.text
+                                                font.family: row.modelData.value
+                                                font.weight: row.modelData.value === "Doto" ? Font.Black : Font.Normal
                                                 font.pixelSize: 16
                                             }
                                         }

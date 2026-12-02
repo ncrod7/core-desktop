@@ -29,6 +29,8 @@ ColumnLayout {
             font.pointSize: Math.round(Kirigami.Theme.defaultFont.pointSize * 7.2 * config.clockScale)
             color: config.clockColor
             font.family: config.clockFont
+            // Doto en su peso máximo da los cuadrados del reloj del HUD; en normal son puntos finos.
+            font.weight: config.clockFont === "Doto" ? Font.Black : Font.Normal
             font.letterSpacing: 2.0
             font.features: { "tnum": 1 }
             renderType: Text.NativeRendering
