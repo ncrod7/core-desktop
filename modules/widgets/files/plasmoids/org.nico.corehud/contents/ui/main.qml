@@ -412,10 +412,11 @@ PlasmoidItem {
         readonly property real fit: Math.min(width / design.width, height / design.height)
         Layout.preferredWidth: design.width
         Layout.preferredHeight: design.height
-        color: root.bg
+        // «Sin bordes»: ni marco ni fondo propio, el contenido queda sobre el fondo de pantalla.
+        color: Plasmoid.configuration.borderless ? "transparent" : root.bg
         radius: 16
         border.color: root.shade(0.6)
-        border.width: 1
+        border.width: Plasmoid.configuration.borderless ? 0 : 1
         clip: true
 
         ColumnLayout {

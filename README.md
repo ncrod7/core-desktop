@@ -66,6 +66,8 @@ Antes de aplicar un módulo se guarda una copia de lo que sustituye (en `~/.loca
 
 Los cambios de esquema de color se aplican también a Core Bar, Core HUD, Core Dashboard y Core Settings, así que cualquier esquema (también los claros) queda legible.
 
+Con **Widgets sin bordes** (`core-ctl set widgets borderless true`), Core HUD y Core Dashboard pierden el marco y el fondo y quedan integrados en el fondo de pantalla; se lee mejor con fondos que contrasten con el texto.
+
 Por defecto los widgets son monocromos. Si activas **Widgets en color** (`core-ctl set widgets colorful true`), barras, gráficas, anillos, botones activos, el día de hoy, la canción y el escritorio activo usan el color de acento del esquema, la CPU, la RAM y el disco pasan a ámbar o rojo cuando van cargados, y los iconos del lanzador recuperan su color. Si el esquema no tiene un acento que contraste con el fondo (el esquema Core, sin acento elegido), se usa su verde de estado.
 
 ![Core Settings](docs/settings.png)
