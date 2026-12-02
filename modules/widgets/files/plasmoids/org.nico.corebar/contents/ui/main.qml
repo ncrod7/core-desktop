@@ -351,16 +351,10 @@ PlasmoidItem {
                                     }
                                 }
                                 cursorDelegate: Rectangle {
+                                    id: caret
                                     width: 8
                                     color: root.ink
-                                    SequentialAnimation on opacity {
-                                        loops: Animation.Infinite
-                                        running: search.activeFocus
-                                        NumberAnimation { to: 0; duration: 0 }
-                                        PauseAnimation { duration: 530 }
-                                        NumberAnimation { to: 1; duration: 0 }
-                                        PauseAnimation { duration: 530 }
-                                    }
+                                    Timer { interval: 530; repeat: true; running: search.activeFocus; onRunningChanged: caret.opacity = 1; onTriggered: caret.opacity = 1 - caret.opacity }
                                 }
                                 Label {
                                     anchors.fill: parent

@@ -371,17 +371,11 @@ PlasmoidItem {
             clip: true
             onAccepted: fieldItem.accepted()
             cursorDelegate: Rectangle {
+                id: caret
                 width: 7
                 color: root.ink
                 visible: fieldInput.activeFocus
-                SequentialAnimation on opacity {
-                    loops: Animation.Infinite
-                    running: fieldInput.activeFocus
-                    NumberAnimation { to: 0; duration: 0 }
-                    PauseAnimation { duration: 530 }
-                    NumberAnimation { to: 1; duration: 0 }
-                    PauseAnimation { duration: 530 }
-                }
+                Timer { interval: 530; repeat: true; running: fieldInput.activeFocus; onRunningChanged: caret.opacity = 1; onTriggered: caret.opacity = 1 - caret.opacity }
             }
         }
         Label {
@@ -455,9 +449,8 @@ PlasmoidItem {
             ctx.strokeStyle = "#e6e6e6"
             ctx.beginPath(); ctx.arc(width / 2, height / 2, r, 0, arc * 2 * Math.PI); ctx.stroke()
         }
-        RotationAnimation on rotation {
-            from: 0; to: 360; duration: 1400; loops: Animation.Infinite
-        }
+        // A saltos de 30°: una animación continua repinta la pantalla entera en cada fotograma.
+        Timer { interval: 100; repeat: true; running: true; onTriggered: parent.rotation = (parent.rotation + 30) % 360 }
     }
 
     // ---------- layout ----------

@@ -211,7 +211,9 @@ PlasmoidItem {
         function onPositionChanged() { root.syncPosition() }
         function onTrackChanged() { root.syncPosition() }
     }
-    FrameAnimation {
+    // 10 veces por segundo basta para la barra y evita repintar en cada fotograma.
+    Timer {
+        interval: 100; repeat: true
         running: root.playing
         onTriggered: root.livePos = Math.min(root.player.length, root.syncPos + (Date.now() - root.syncAt) * 1000 * root.player.rate)
     }
@@ -558,10 +560,8 @@ PlasmoidItem {
             ctx.strokeStyle = "#e6e6e6"
             ctx.beginPath(); ctx.arc(width / 2, height / 2, r, -Math.PI / 2, -Math.PI / 2 + value * 2 * Math.PI); ctx.stroke()
         }
-        RotationAnimation on rotation {
-            running: spin
-            from: 0; to: 360; duration: 1400; loops: Animation.Infinite
-        }
+        // A saltos de 30°: una animación continua repinta la pantalla entera en cada fotograma.
+        Timer { interval: 100; repeat: true; running: parent.spin; onTriggered: parent.rotation = (parent.rotation + 30) % 360 }
     }
 
     // ---------- layout ----------
@@ -925,12 +925,13 @@ PlasmoidItem {
                                                 height: 3
                                                 anchors.bottom: parent.bottom
                                                 color: root.playing ? root.ink : root.dim
-                                                SequentialAnimation {
+                                                // Ecualizador a saltos con un Timer en vez de una animación continua.
+                                                property bool up: false
+                                                Timer {
+                                                    interval: 280 + bar.index * 60; repeat: true
                                                     running: root.playing
-                                                    loops: Animation.Infinite
                                                     onRunningChanged: if (!running) bar.height = 3
-                                                    NumberAnimation { target: bar; property: "height"; to: 10 - bar.index * 2; duration: 260 + bar.index * 70; easing.type: Easing.InOutSine }
-                                                    NumberAnimation { target: bar; property: "height"; to: 2 + bar.index; duration: 300 + bar.index * 50; easing.type: Easing.InOutSine }
+                                                    onTriggered: { bar.up = !bar.up; bar.height = bar.up ? 10 - bar.index * 2 : 2 + bar.index }
                                                 }
                                             }
                                         }
