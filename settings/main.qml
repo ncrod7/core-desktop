@@ -104,7 +104,7 @@ QQC2.ApplicationWindow {
         spacing: 14
         Rectangle {
             id: track
-            Layout.preferredWidth: 260
+            Layout.preferredWidth: 180
             implicitHeight: 7
             color: "transparent"
             border.color: root.dim
@@ -275,7 +275,8 @@ QQC2.ApplicationWindow {
                                     required property int index
                                     Layout.row: index
                                     Layout.column: 1
-                                    Layout.fillWidth: true
+                                    Layout.fillWidth: ["choice", "font", "text"].includes(modelData.type)
+                                    Layout.alignment: Qt.AlignLeft | Qt.AlignVCenter
                                     enabled: busy === 0
                                     sourceComponent: ({ color: colorField, bool: boolField, number: numberField, folder: folderField, font: fontField, choice: choiceField })[modelData.type] || textField
 
