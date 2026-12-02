@@ -70,6 +70,8 @@ Con **Widgets sin bordes** (`core-ctl set widgets borderless true`), Core HUD y 
 
 Por defecto los widgets son monocromos. Si activas **Widgets en color** (`core-ctl set widgets colorful true`), barras, gráficas, anillos, botones activos, el día de hoy, la canción y el escritorio activo usan el color de acento del esquema, la CPU, la RAM y el disco pasan a ámbar o rojo cuando van cargados, y los iconos del lanzador recuperan su color. Si el esquema no tiene un acento que contraste con el fondo (el esquema Core, sin acento elegido), se usa su verde de estado.
 
+El botón **Reboot EAC** del menú de energía de la barra viene desactivado; actívalo con **Barra · Botón Reboot EAC** (`core-ctl set widgets corebar.showEac true`). Solo aparece si `eac-setup` ha creado su entrada.
+
 ![Core Settings](docs/settings.png)
 
 Lo mismo desde la terminal:

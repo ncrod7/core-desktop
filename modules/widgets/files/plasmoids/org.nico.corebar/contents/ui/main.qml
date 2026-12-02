@@ -668,7 +668,7 @@ PlasmoidItem {
                         }
                         // Solo si eac-setup creó su entrada. Sin confirmación propia: la contraseña de pkexec permite cancelar.
                         Tile {
-                            visible: root.apps.some(a => a.file === "cachyos-eac-boot.desktop")
+                            visible: Plasmoid.configuration.showEac && root.apps.some(a => a.file === "cachyos-eac-boot.desktop")
                             glyph: "\uf132"
                             text: "Reboot EAC"
                             featured: true
