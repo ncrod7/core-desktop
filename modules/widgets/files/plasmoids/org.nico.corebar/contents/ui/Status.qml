@@ -4,8 +4,9 @@ import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.plasmoid
 import org.kde.plasma.plasma5support as P5Support
 import org.kde.plasma.private.clipboard as Clip
+import org.kde.plasma.workspace.keyboardlayout as KB
 
-// Portapapeles, discos, volumen, red, Bluetooth, batería y reloj con la estética del tema; cada uno abre su desplegable.
+// Portapapeles, discos, volumen, red, Bluetooth, batería, teclado y reloj con la estética del tema; cada uno abre su desplegable.
 RowLayout {
     id: status
     required property var theme // la raíz del widget: colores, fuente, run() y shq()
@@ -42,7 +43,7 @@ RowLayout {
     property int pending: -1          // fila pulsada que aún espera respuesta
     property string closed: ""
     property double closedAt: 0
-    readonly property bool reads: section !== "" && section !== "clock" && section !== "clip" // desplegables con detalle del script
+    readonly property bool reads: section !== "" && ["clock", "clip", "kbd"].indexOf(section) < 0 //desplegables con detalle del script
     function refresh() { reader.connectSource("sh " + script + (reads ? " " + section : "") + " # " + (++seq)) }
     // Al terminar la orden se vuelve a leer el estado, sin esperar al sondeo.
     function act(cmd) { actor.connectSource(cmd + " # " + Date.now()) }
@@ -125,6 +126,10 @@ RowLayout {
             if (!history.count)
                 e.push({ text: "Historial vacío" })
             e.push({ sep: true }, { text: "Vaciar historial", run: () => history.clearHistory() })
+        } else if (section === "kbd") {
+            e.push({ title: "Distribución" })
+            kb.layoutsList.forEach((l, i) => e.push({ text: l.longName, note: l.shortName, on: kb.layout === i, run: () => { kb.layout = i; section = "" } }))
+            e.push({ sep: true }, { text: "Ajustes de teclado…", run: () => settings("kcm_keyboard") })
         } else if (section === "clock") {
             e.push({ sep: true }, { text: "Fecha y hora…", run: () => settings("kcm_clock") })
         }
@@ -138,6 +143,7 @@ RowLayout {
         bt: ["Bluetooth", !bt || bt[0] !== "1" ? "OFF" : Number(bt[1]) ? bt[1] : "ON", "bluetooth", bt && Number(bt[1]) ? 1 : 0],
         bat: ["Energía", bat ? bat[0] + "%" : "", batIcon, bat ? bat[0] / 100 : 0],
         clock: ["Calendario", Qt.formatTime(now, "HH:mm"), "", 0],
+        kbd: ["Teclado", kbdName, "keyboard", 1],
         clip: ["Portapapeles", String(history.count), "clipboard", 1],
         disk: ["Discos y dispositivos", String(usb), "drive", 1]
     })[section] || ["", "", "", 0]
@@ -145,7 +151,10 @@ RowLayout {
     readonly property string netIcon: !net || net[0] === "none" ? "offline" : net[0] === "wifi" ? "wifi" : "wired"
     readonly property string batIcon: bat && bat[1] === "Charging" ? "charging" : "battery"
 
+    readonly property string kbdName: (kb.layoutsList[kb.layout] || { shortName: "" }).shortName.toUpperCase()
+
     Clip.HistoryModel { id: history }
+    KB.KeyboardLayout { id: kb }
 
     P5Support.DataSource {
         id: reader
@@ -258,6 +267,13 @@ RowLayout {
         tone: status.bt && status.bt[0] === "1" ? status.theme.ink : status.theme.dim
     }
     Indicator {
+        visible: kb.layoutsList.length > 1
+        key: "kbd"
+        icon: "keyboard"
+        label: status.kbdName
+        onWheel: step => step > 0 ? kb.switchToPreviousLayout() : kb.switchToNextLayout()
+    }
+    Indicator {
         visible: status.bat !== null
         key: "bat"
         icon: status.batIcon
@@ -266,26 +282,43 @@ RowLayout {
         tone: status.theme.colorful && level < 0.2 ? status.theme.alert : status.theme.ink
     }
     Rectangle { implicitWidth: 1; Layout.preferredHeight: 14; color: status.theme.rule }
-    Item {
+    // Mismo marco que los indicadores: hora en Doto con los dos puntos latiendo y la fecha en dos líneas.
+    Rectangle {
         id: clock
-        implicitWidth: face.implicitWidth
-        implicitHeight: 22
+        readonly property bool open: status.section === "clock"
+        readonly property color fg: open ? status.theme.bg : status.theme.ink
+        implicitWidth: face.implicitWidth + 16
+        implicitHeight: 24
+        color: open ? status.theme.accent : clockArea.pressed ? status.theme.shade(0.3) : clockArea.containsMouse ? status.theme.shade(0.12) : "transparent"
+        border.width: 1
+        border.color: open ? status.theme.accent : clockArea.containsMouse ? status.theme.ink : status.theme.rule
         Row {
             id: face
-            anchors.verticalCenter: parent.verticalCenter
+            anchors.centerIn: parent
             spacing: 8
-            Text {
-                text: Qt.formatTime(status.now, "HH:mm")
-                color: status.theme.ink
-                font.family: "Doto"
-                font.weight: Font.Black
-                font.pixelSize: 18
-                renderType: Text.CurveRendering
-            }
-            Txt {
+            Row {
                 anchors.verticalCenter: parent.verticalCenter
-                text: Qt.locale().toString(status.now, "ddd").replace(".", "") + " " + Qt.formatDate(status.now, "dd.MM")
-                color: clockArea.containsMouse || status.section === "clock" ? status.theme.ink : status.theme.dim
+                Repeater {
+                    model: [Qt.formatTime(status.now, "HH"), ":", Qt.formatTime(status.now, "mm")]
+                    Text {
+                        required property string modelData
+                        required property int index
+                        text: modelData
+                        color: index === 1 && !clock.open ? status.theme.accent : clock.fg
+                        opacity: index === 1 && status.now.getSeconds() % 2 ? 0.3 : 1
+                        font.family: "Doto"
+                        font.weight: Font.Black
+                        font.pixelSize: 20
+                        renderType: Text.CurveRendering
+                    }
+                }
+            }
+            Rectangle { implicitWidth: 1; implicitHeight: 14; anchors.verticalCenter: parent.verticalCenter; color: clock.open ? clock.fg : status.theme.rule }
+            Column {
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: -2
+                Txt { text: Qt.locale().toString(status.now, "dddd").replace(".", ""); color: clock.fg; font.pixelSize: 9 }
+                Txt { text: Qt.formatDate(status.now, "dd") + " " + Qt.locale().toString(status.now, "MMM").replace(".", ""); color: clock.open ? clock.fg : status.theme.dim; font.pixelSize: 9 }
             }
         }
         MouseArea { id: clockArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: status.toggle("clock", clock) }
