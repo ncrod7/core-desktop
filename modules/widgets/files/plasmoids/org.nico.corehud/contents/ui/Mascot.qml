@@ -14,6 +14,8 @@ ColumnLayout {
     // Carpeta de images/ con los GIF; fluid = hay variantes "-fluid" de cada animación.
     property string dir: "mascot"
     property bool fluid: true
+    // Si falta un GIF de dir (los de Claude no se distribuyen), se pasa a esta carpeta, sin variantes "-fluid".
+    property string fallbackDir: ""
     property size imageSize: Qt.size(156, 143)
     property color accent: "#dd775b"
     property color ink: "#e6e6e6"
@@ -249,7 +251,9 @@ ColumnLayout {
         Layout.preferredHeight: m.imageSize.height
         readonly property bool mad: m.angry && m.mood === "asleep"
         readonly property bool boom: m.exploding && m.mood === "asleep"
-        source: Qt.resolvedUrl("../images/" + m.dir + "/" + (boom ? "explode" : mad ? "peseta" : m.overlayGif || m.gif) + ".gif")
+        readonly property string name: boom ? "explode" : mad ? "peseta" : m.overlayGif || m.gif
+        source: Qt.resolvedUrl("../images/" + m.dir + "/" + (m.fluid ? name : name.replace("-fluid", "")) + ".gif")
+        onStatusChanged: if (status === AnimatedImage.Error && m.fallbackDir && m.dir !== m.fallbackDir) { m.fluid = false; m.dir = m.fallbackDir }
         smooth: false
         // Sin caché: no guarda en RAM todos los fotogramas ya decodificados de cada GIF.
         cache: false

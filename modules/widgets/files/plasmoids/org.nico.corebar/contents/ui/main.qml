@@ -21,6 +21,25 @@ PlasmoidItem {
     readonly property color alert: Kirigami.Theme.negativeTextColor
     // Mezcla del texto sobre el fondo: 0 = fondo, 1 = texto.
     function shade(t) { return Qt.tint(bg, Qt.rgba(ink.r, ink.g, ink.b, t)) }
+    // Ajuste «Widgets en color»: acento y colores de estado del esquema. Apagado, todo monocromo.
+    readonly property bool colorful: Plasmoid.configuration.colorful
+    // El acento elegido está tal cual en el color de foco del esquema (la selección es una versión más oscura).
+    // Se lee de kdeglobals en cada sondeo porque Plasma no avisa a los widgets cuando solo cambia el acento.
+    // Si no se distingue del fondo (Core sin acento lo tiene negro), el de selección o el verde de estado.
+    property color schemeAccent: Kirigami.Theme.focusColor
+    function readAccent(out) {
+        const m = out.match(/^ACCENT (\d+),(\d+),(\d+)/m)
+        if (m)
+            schemeAccent = Qt.rgba(m[1] / 255, m[2] / 255, m[3] / 255, 1)
+    }
+    readonly property color accent: !colorful ? ink
+        : visible_(schemeAccent) ? schemeAccent
+        : visible_(Kirigami.Theme.highlightColor) ? Kirigami.Theme.highlightColor
+        : Kirigami.Theme.positiveTextColor
+    // Por canal y no por brillo: un rojo puro tiene poco brillo pero se ve perfectamente sobre negro.
+    function visible_(c) { return Math.max(Math.abs(c.r - bg.r), Math.abs(c.g - bg.g), Math.abs(c.b - bg.b)) > 0.3 }
+    // Color según la carga (0-1): acento, aviso o alerta.
+    function level(f) { return !colorful ? ink : f > 0.85 ? Kirigami.Theme.negativeTextColor : f > 0.6 ? Kirigami.Theme.neutralTextColor : accent }
     readonly property string mono: "JetBrainsMono Nerd Font Mono"
 
     property real cpu: 0
@@ -98,9 +117,10 @@ PlasmoidItem {
 
     P5Support.DataSource {
         id: sys
-        readonly property string cmd: "head -1 /proc/stat; grep -E '^(MemTotal|MemAvailable):' /proc/meminfo"
+        readonly property string cmd: "head -1 /proc/stat; grep -E '^(MemTotal|MemAvailable):' /proc/meminfo; sed -n '/^\\[Colors:Window\\]/,/^\\[/s/^DecorationFocus=/ACCENT /p' ${XDG_CONFIG_HOME:-$HOME/.config}/kdeglobals"
         engine: "executable"
         onNewData: (source, data) => {
+            root.readAccent(data.stdout)
             const l = data.stdout.trim().split("\n")
             if (l.length >= 3) {
                 const v = l[0].trim().split(/\s+/).slice(1).map(Number)
@@ -159,9 +179,9 @@ PlasmoidItem {
         signal middleClicked()
         implicitWidth: cellLabel.implicitWidth + 18
         implicitHeight: 20
-        color: active ? root.ink : "transparent"
+        color: active ? root.accent : "transparent"
         border.width: 1
-        border.color: active || cellMouse.containsMouse ? root.ink : (alert ? root.ink : root.rule)
+        border.color: active ? root.accent : cellMouse.containsMouse ? root.ink : (alert ? root.ink : root.rule)
         Label {
             id: cellLabel
             anchors.centerIn: parent
@@ -261,7 +281,7 @@ PlasmoidItem {
 
         Label {
             text: "Cpu " + root.pad(Math.round(root.cpu * 100)) + "%   Ram " + root.pad(Math.round(root.mem * 100)) + "%"
-            color: root.dim
+            color: root.colorful ? root.level(Math.max(root.cpu, root.mem)) : root.dim
         }
 
         Sep {}
@@ -388,7 +408,7 @@ PlasmoidItem {
                             readonly property bool current: ListView.isCurrentItem
                             width: ListView.view.width
                             height: 30
-                            color: current ? root.ink : "transparent"
+                            color: current ? root.accent : "transparent"
                             RowLayout {
                                 anchors.fill: parent
                                 anchors.leftMargin: 8
@@ -405,7 +425,7 @@ PlasmoidItem {
                                     implicitWidth: 18
                                     implicitHeight: 18
                                     layer.enabled: true
-                                    layer.effect: MultiEffect { saturation: -1; brightness: appRow.current ? -0.6 : 0 }
+                                    layer.effect: MultiEffect { saturation: root.colorful ? 0 : -1; brightness: appRow.current ? -0.6 : 0 }
                                 }
                                 Text {
                                     text: appRow.modelData.name

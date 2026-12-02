@@ -6,3 +6,5 @@ echo BAT $(cat /sys/class/power_supply/BAT*/capacity 2>/dev/null | head -1) $(ca
 echo TMP $(cat /sys/class/thermal/thermal_zone*/temp 2>/dev/null | sort -n | tail -1)
 echo UP $(cut -d' ' -f1 /proc/uptime)
 ps -eo comm=,rss= --sort=-rss | head -5 | sed "s/^/TOP /"
+# Acento del esquema (Plasma no avisa a los widgets cuando solo cambia el acento).
+sed -n '/^\[Colors:Window\]/,/^\[/s/^DecorationFocus=/ACCENT /p' ${XDG_CONFIG_HOME:-$HOME/.config}/kdeglobals

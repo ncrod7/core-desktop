@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Genera los GIF de las mascotas de Core HUD: el fantasma de opencode y el libro de Codex.
+"""Genera los GIF de las mascotas de Core HUD: la vasija (hueco de Claude), el fantasma de opencode y el libro de Codex.
 
 Pixel art en una rejilla de 48x44 ampliada x3 (144x132: se ve nítido a tamaño real y ocupa poca RAM),
 fondo transparente. Un GIF por cada nombre que usa la lógica de la mascota en el HUD.
-Uso: tools/mascots.py ghost|codex [carpeta]   (por defecto, images/<personaje> del plasmoide)
+Uso: tools/mascots.py clay|ghost|codex [carpeta]   (por defecto, images/<personaje> del plasmoide)
 """
 import math
 import sys
@@ -13,17 +13,17 @@ from PIL import Image, ImageDraw
 
 W, H, SCALE = 48, 44, 3
 CHAR = sys.argv[1] if len(sys.argv) > 1 else ""
-if CHAR not in ("ghost", "codex"):
-    sys.exit("uso: mascots.py ghost|codex [carpeta]")
+if CHAR not in ("clay", "ghost", "codex"):
+    sys.exit("uso: mascots.py clay|ghost|codex [carpeta]")
 OUT = Path(sys.argv[2]) if len(sys.argv) > 2 else Path(__file__).resolve().parent.parent / \
     "modules/widgets/files/plasmoids/org.nico.corehud/contents/images" / CHAR
 
 # Paleta indexada: el 0 es transparente.
 COLORS = ["#000000", "#e8e8e8", "#a8a8a8", "#111111", "#f5f5f5", "#2a2a2a", "#5ec8e5", "#6fdc8c",
-          "#ff5c5c", "#ffd166", "#3d7cc9", "#8a5a3c", "#c77dff", "#ff9f43", "#7c6cf0", "#4a3fa8"]
-CLEAR, BODY, SHADE, INK, PAPER, DARK, CYAN, GREEN, RED, YELLOW, BLUE, BROWN, PURPLE, ORANGE, COVER, SPINE = \
-    range(len(COLORS))
-MAIN = COVER if CHAR == "codex" else BODY
+          "#ff5c5c", "#ffd166", "#3d7cc9", "#8a5a3c", "#c77dff", "#ff9f43", "#7c6cf0", "#4a3fa8", "#dd775b", "#a9533b", "#f4b49c"]
+CLEAR, BODY, SHADE, INK, PAPER, DARK, CYAN, GREEN, RED, YELLOW, BLUE, BROWN, PURPLE, ORANGE, COVER, SPINE, \
+    CLAY, KILN, GLAZE = range(len(COLORS))
+MAIN = {"codex": COVER, "clay": CLAY}.get(CHAR, BODY)
 PALETTE = [c for h in COLORS for c in bytes.fromhex(h[1:])]
 
 GLYPHS = {  # 3x5
@@ -66,6 +66,23 @@ def book(d, x, y, h, phase, color):
         rect(d, fx, y + h - 2, fx + 2, y + h - 1 - lift, SPINE)
 
 
+def jar(d, x, y, h, phase, color):
+    """Vasija de barro: boca con borde, cuello, panza con franja esmaltada, sombra y patitas."""
+    rect(d, x + 3, y, x + 14, y + 1, KILN)
+    rect(d, x + 5, y + 2, x + 12, y + 3, color)
+    rect(d, x + 2, y + 4, x + 15, y + 4, color)
+    rect(d, x, y + 5, x + 17, y + h - 5, color)
+    rect(d, x + 2, y + h - 4, x + 15, y + h - 4, color)
+    rect(d, x + 17, y + 5, x + 17, y + h - 5, KILN)
+    rect(d, x + 4, y + h - 3, x + 13, y + h - 3, KILN)
+    band = y + h - 7
+    for c in range(18):
+        px(d, x + c, band, GLAZE if (c + phase) % 3 else KILN)
+    for k, fx in enumerate((x + 4, x + 11)):
+        lift = (phase + k) % 2
+        rect(d, fx, y + h - 2, fx + 2, y + h - 1 - lift, KILN)
+
+
 def mascot(d, x=15, y=12, phase=0, eyes="open", look=(0, 0), arms=("down", "down"), squash=0, color=BODY,
            mouth=None, brows=None, glasses=False):
     """Personaje de 18x19 con la esquina superior izquierda en (x, y): fantasma o libro."""
@@ -75,6 +92,8 @@ def mascot(d, x=15, y=12, phase=0, eyes="open", look=(0, 0), arms=("down", "down
         color = MAIN
     if CHAR == "codex":
         book(d, x, y, h, phase, color)
+    elif CHAR == "clay":
+        jar(d, x, y, h, phase, color)
     else:
         ghost(d, x, y, h, phase, color)
     arms_and_face(d, x, y, eyes, look, arms, color, mouth, brows, glasses)

@@ -10,9 +10,19 @@ Escritorio KDE Plasma 6 monocromo, estilo HUD, empaquetado como tema modular: ca
 
 ![Core HUD](docs/hud.png)
 
-## Instalación
+**Core Bar** (panel inferior): menú de aplicaciones propio, escritorios virtuales, ventanas abiertas, CPU, RAM, bandeja del sistema y reloj.
 
-Requisitos: Arch Linux o derivada (CachyOS, EndeavourOS, Manjaro…) con KDE Plasma 6.
+## Requisitos
+
+- Arch Linux o una derivada (CachyOS, EndeavourOS, Manjaro…). Usa `pacman`, y `paru` o `yay` para los paquetes de AUR (si no tienes ninguno y hacen falta, instala `yay`).
+- KDE Plasma 6 (probado en Wayland). Ejecuta el instalador dentro de tu sesión de Plasma, con tu usuario (no como root).
+- `git` y permisos de `sudo` (para instalar paquetes y, con `lockscreen`, modificar la pantalla de bloqueo).
+- Conexión a internet para el tiempo (usa [Open-Meteo](https://open-meteo.com), sin cuenta ni clave).
+- Opcional: Obsidian (para el mapa y las notas del Dashboard) y Claude Code, opencode o Codex (para las mascotas del HUD).
+
+Está pensado para dos pantallas: el Dashboard en la principal y el HUD en la segunda. Con una sola pantalla los dos widgets acaban en la misma; oculta los paneles que no quieras en Core Settings o quita uno de los dos widgets del escritorio (clic derecho → Eliminar).
+
+## Instalación
 
 ```bash
 git clone https://github.com/ncrod7/core-desktop.git ~/.local/share/core-desktop
@@ -20,6 +30,8 @@ git clone https://github.com/ncrod7/core-desktop.git ~/.local/share/core-desktop
 ```
 
 El instalador abre una ventana con la misma estética que Core Settings: eliges los módulos, el color de acento, la ciudad del tiempo y la bóveda de Obsidian (detecta la tuya). Después instala los paquetes en la terminal, donde pacman puede pedir tu contraseña; si lo lanzas desde el menú, se abre en Konsole. Tras la primera instalación queda como «Core Installer» en el menú de aplicaciones, para volver a elegir módulos cuando quieras. Las dependencias se instalan con `paru` o `yay`; si no tienes ninguno y hacen falta paquetes de AUR, instala `yay`. No borres la carpeta clonada: los ajustes la usan.
+
+Al terminar tienes `core-ctl` en `~/.local/bin` y dos entradas en el menú de aplicaciones: **Core Settings** y **Core Installer**. Si `~/.local/bin` no está en tu `PATH`, el instalador te avisa; en fish: `fish_add_path ~/.local/bin`, y en bash o zsh añade `export PATH="$HOME/.local/bin:$PATH"` a tu `~/.bashrc` o `~/.zshrc`.
 
 - `./install.sh --all`: instala todo sin preguntar.
 - `./install.sh --tty`: hace las preguntas en la terminal en vez de en una ventana.
@@ -30,13 +42,13 @@ Si la ventana no puede abrirse, usa ventanas de `kdialog` o la terminal.
 
 ## Módulos
 
-| Módulo | Qué incluye |
-|---|---|
-| `look` | Esquema de color Core, estilo Darkly, tema de Plasma, iconos, cursor, fuentes JetBrainsMono Nerd Font y decoración Monochrome |
-| `widgets` | Paneles y widgets: Core Bar, Core HUD y Core Dashboard, con la fuente Doto (OFL) |
-| `wallpaper` | Fondo animado Faulty Terminal en el escritorio y en la pantalla de bloqueo. Es opcional y no viene marcado: sin él el fondo es negro liso |
-| `lockscreen` | Pantalla de bloqueo con reloj de puntos (fuente Ndot) y rejilla animada que se ilumina bajo el ratón. Modifica el bloqueo de Plasma en `/usr/share`, así que pide contraseña de administrador; un hook de pacman lo vuelve a aplicar cuando se actualiza `plasma-desktop` |
-| `terminal` | Perfil de Konsole, fish, btop, fastfetch y starship |
+| Módulo | Qué incluye | Paquetes que instala |
+|---|---|---|
+| `look` | Esquema de color Core, estilo Darkly, tema de Plasma, iconos, cursor, fuentes JetBrainsMono Nerd Font y decoración Monochrome | `darkly-bin` (AUR), `breeze-icons`, `breeze-cursors`, `ttf-jetbrains-mono-nerd` |
+| `widgets` | Paneles y widgets: Core Bar, Core HUD y Core Dashboard, con la fuente Doto (OFL) | `jq`, `python`, `python-numpy`, `sqlite` |
+| `wallpaper` | Fondo animado Faulty Terminal en el escritorio y en la pantalla de bloqueo. Es opcional y no viene marcado: sin él el fondo es negro liso | — |
+| `lockscreen` | Pantalla de bloqueo con reloj de puntos (fuente Ndot) y rejilla animada que se ilumina bajo el ratón. Modifica el bloqueo de Plasma en `/usr/share`, así que pide contraseña de administrador; un hook de pacman lo vuelve a aplicar cuando se actualiza `plasma-desktop` | `python`, `otf-nothing-font-git` (AUR) |
+| `terminal` | Perfil de Konsole, fish, btop, fastfetch y starship | `konsole`, `fish`, `btop`, `fastfetch`, `atuin` |
 
 Antes de aplicar un módulo se guarda una copia de lo que sustituye (en `~/.local/state/core-desktop/backup/`). Al desactivarlo, esa copia vuelve a su sitio.
 
@@ -47,10 +59,14 @@ Antes de aplicar un módulo se guarda una copia de lo que sustituye (en `~/.loca
 | Módulo | Ajustes |
 |---|---|
 | `look` | Color de acento, esquema de color (también lo siguen Core Bar, Core HUD, Core Dashboard y Core Settings), fuente del sistema, tamaño de letra y fuente monoespaciada |
-| `widgets` | Ciudad del tiempo, bóveda de Obsidian y qué paneles enseñan el Dashboard y el HUD (los visibles ocupan el hueco de los ocultos) |
+| `widgets` | Ciudad del tiempo, bóveda de Obsidian, qué paneles enseñan el Dashboard y el HUD (los visibles ocupan el hueco de los ocultos) y «Widgets en color» |
 | `wallpaper` | Color, velocidad, brillo, glitch, líneas de barrido y curvatura |
 | `lockscreen` | Estilo del reloj (puntos, simple, apilado), tamaño, fecha, fuente y colores; rejilla (activar, colores, celda y velocidad) y color de fondo |
 | `terminal` | Tamaño de letra de Konsole |
+
+Los cambios de esquema de color se aplican también a Core Bar, Core HUD, Core Dashboard y Core Settings, así que cualquier esquema (también los claros) queda legible.
+
+Por defecto los widgets son monocromos. Si activas **Widgets en color** (`core-ctl set widgets colorful true`), barras, gráficas, anillos, botones activos, el día de hoy, la canción y el escritorio activo usan el color de acento del esquema, la CPU, la RAM y el disco pasan a ámbar o rojo cuando van cargados, y los iconos del lanzador recuperan su color. Si el esquema no tiene un acento que contraste con el fondo (el esquema Core, sin acento elegido), se usa su verde de estado.
 
 ![Core Settings](docs/settings.png)
 
@@ -68,6 +84,18 @@ core-ctl set lockscreen gridColor '#15c3a7'
 core-ctl update               # actualiza el tema
 core-ctl capture              # copia tu escritorio actual al tema
 ```
+
+## Mascotas del HUD
+
+El HUD tiene una mascota por agente de programación. Cada una enseña lo que hace el agente (pensar, leer, editar, ejecutar comandos, hacer commits, probar, esperar tu respuesta…), se duerme cuando no lo usas y baila si suena música. Debajo se encienden **CLI**, **VS Code** o **Desktop** según dónde lo tengas abierto. Cada mascota se activa o se quita en Core Settings → `widgets`.
+
+| Mascota | Agente | De dónde lee la actividad |
+|---|---|---|
+| Vasija | Claude Code | `~/.claude/projects` |
+| Fantasma | opencode | `~/.local/share/opencode/opencode.db` (aparece solo si tienes opencode) |
+| Libro | Codex (OpenAI) | `~/.codex/sessions` o `$CODEX_HOME` (aparece solo si tienes Codex) |
+
+Los dibujos son originales y se regeneran con `tools/mascots.py clay|ghost|codex` (necesita `python-pillow`). Para Claude Code la mascota es una **vasija de barro**: el personaje de Claude es de Anthropic y no se distribuye. Si tienes GIF propios de ese personaje, cópialos en `~/.local/share/plasma/plasmoids/org.nico.corehud/contents/images/mascot/` con los nombres que usa `Mascot.qml` (los mismos que en `images/clay/`, más sus variantes `-fluid`): el HUD los usa si están todos, y si falta alguno vuelve a la vasija.
 
 ## Actualizar
 
@@ -87,6 +115,15 @@ core-ctl uninstall --deps     # lo mismo y borra los paquetes que instaló Core 
 
 `--deps` solo quita los paquetes que no tenías antes de instalar (yay incluido, si lo instaló el tema) y deja los que necesite otro programa. Después puedes borrar la carpeta clonada.
 
+## Problemas frecuentes
+
+- **La pantalla de bloqueo no cambia**: ejecuta `core-ctl enable lockscreen` en una terminal; necesita `sudo` y no puede pedirlo desde Core Settings.
+- **Los widgets no aparecen o se ven mal colocados**: `core-ctl apply` los vuelve a aplicar. Si siguen igual, reinicia Plasma con `systemctl --user restart plasma-plasmashell`.
+- **El tiempo no carga**: comprueba la ciudad con `core-ctl city` y que tienes conexión.
+- **Una mascota no reacciona**: comprueba que el agente está abierto y que tienes `jq` (y `sqlite` para opencode). Los errores de los widgets salen en `journalctl --user -u plasma-plasmashell`.
+- **`core-ctl: orden no encontrada`**: añade `~/.local/bin` a tu `PATH` (ver Instalación).
+- **`core-ctl update` se niega a actualizar**: la carpeta clonada tiene cambios locales. Guárdalos o descártalos con `git -C "$(core-ctl dir)" stash`.
+
 ## Crear tu propio tema
 
 1. Haz un fork de este repo y clónalo.
@@ -105,7 +142,7 @@ apply()   { …; }           # aplica $D (los ficheros del módulo) al escritori
 remove()  { …; }           # deshace apply (normalmente: restore)
 capture() { …; }           # copia el escritorio actual a $D
 
-# Opcional: ajustes para Core Settings (tipos: color, bool, text, folder, font, number:min:max:paso)
+# Opcional: ajustes para Core Settings (tipos: color, bool, text, folder, font, number:min:max:paso, choice:a,b,c)
 SETTINGS=("clave|color|Etiqueta")
 setting_get() { …; }       # imprime el valor de $1
 setting_set() { …; }       # guarda $2 en $1 (ya validado por core-ctl)
@@ -116,5 +153,13 @@ setting_set() { …; }       # guarda $2 en $1 (ya validado por core-ctl)
 ## Tests
 
 ```bash
-tests/backup.sh
+for t in tests/*.sh; do $t; done
 ```
+
+Prueban las copias de seguridad, el instalador, `core-ctl update`, el parche del bloqueo y los lectores de actividad de opencode y Codex, sin tocar tu escritorio.
+
+## Créditos
+
+- Fuentes: [Doto](https://fonts.google.com/specimen/Doto) (OFL) y Ndot (`otf-nothing-font-git`).
+- Los fondos Faulty Terminal y ShapeGrid están adaptados de [React Bits](https://reactbits.dev) (MIT).
+- Proyecto de la comunidad, sin relación con Anthropic, OpenAI ni opencode.

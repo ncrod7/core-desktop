@@ -4,6 +4,7 @@
       xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
   <kcfgfile name=""/>
   <group name="General">
+    <entry name="colorful" type="Bool"><default>false</default></entry>
     <entry name="note" type="String"><default></default></entry>
     <entry name="todos" type="StringList"><default>0|Probar Core Desktop,1|Instalar Core Desktop</default></entry>
     <entry name="priLinks" type="StringList"><default>GitHub|https://github.com,YouTube|https://youtube.com,Claude|https://claude.ai,Gmail|https://mail.google.com,Drive|https://drive.google.com</default></entry>

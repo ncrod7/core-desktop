@@ -22,6 +22,25 @@ PlasmoidItem {
     readonly property color alert: Kirigami.Theme.negativeTextColor
     // Mezcla del texto sobre el fondo: 0 = fondo, 1 = texto.
     function shade(t) { return Qt.tint(bg, Qt.rgba(ink.r, ink.g, ink.b, t)) }
+    // Ajuste «Widgets en color»: acento y colores de estado del esquema. Apagado, todo monocromo.
+    readonly property bool colorful: Plasmoid.configuration.colorful
+    // El acento elegido está tal cual en el color de foco del esquema (la selección es una versión más oscura).
+    // Se lee de kdeglobals en cada sondeo porque Plasma no avisa a los widgets cuando solo cambia el acento.
+    // Si no se distingue del fondo (Core sin acento lo tiene negro), el de selección o el verde de estado.
+    property color schemeAccent: Kirigami.Theme.focusColor
+    function readAccent(out) {
+        const m = out.match(/^ACCENT (\d+),(\d+),(\d+)/m)
+        if (m)
+            schemeAccent = Qt.rgba(m[1] / 255, m[2] / 255, m[3] / 255, 1)
+    }
+    readonly property color accent: !colorful ? ink
+        : visible_(schemeAccent) ? schemeAccent
+        : visible_(Kirigami.Theme.highlightColor) ? Kirigami.Theme.highlightColor
+        : Kirigami.Theme.positiveTextColor
+    // Por canal y no por brillo: un rojo puro tiene poco brillo pero se ve perfectamente sobre negro.
+    function visible_(c) { return Math.max(Math.abs(c.r - bg.r), Math.abs(c.g - bg.g), Math.abs(c.b - bg.b)) > 0.3 }
+    // Color según la carga (0-1): acento, aviso o alerta.
+    function level(f) { return !colorful ? ink : f > 0.85 ? Kirigami.Theme.negativeTextColor : f > 0.6 ? Kirigami.Theme.neutralTextColor : accent }
     readonly property string mono: "JetBrainsMono Nerd Font Mono"
     readonly property var cfg: Plasmoid.configuration
 
@@ -176,10 +195,11 @@ PlasmoidItem {
     }
     P5Support.DataSource {
         id: sys
-        readonly property string cmd: "head -1 /proc/stat; grep -E '^(MemTotal|MemAvailable):' /proc/meminfo; df -Pk / | tail -1; cut -d' ' -f1 /proc/uptime; uname -r; uname -n"
+        readonly property string cmd: "head -1 /proc/stat; grep -E '^(MemTotal|MemAvailable):' /proc/meminfo; df -Pk / | tail -1; cut -d' ' -f1 /proc/uptime; uname -r; uname -n; sed -n '/^\\[Colors:Window\\]/,/^\\[/s/^DecorationFocus=/ACCENT /p' ${XDG_CONFIG_HOME:-$HOME/.config}/kdeglobals"
         engine: "executable"
         onNewData: (source, data) => {
             root.parseSys(data.stdout)
+            root.readAccent(data.stdout)
             disconnectSource(source)
         }
     }
@@ -315,7 +335,7 @@ PlasmoidItem {
         signal clicked()
         implicitWidth: chipLabel.implicitWidth + 16
         implicitHeight: 20
-        color: chipMouse.containsMouse || active ? root.ink : root.chip
+        color: active ? root.accent : chipMouse.containsMouse ? root.ink : root.chip
         Label {
             id: chipLabel
             anchors.centerIn: parent
@@ -336,6 +356,7 @@ PlasmoidItem {
         property real value
         property string extra: ""
         property int barWidth: 260
+        property color fill: root.accent
         spacing: 14
         Rectangle {
             Layout.preferredWidth: barWidth
@@ -346,7 +367,7 @@ PlasmoidItem {
             Rectangle {
                 width: parent.width * Math.max(0, Math.min(1, value))
                 height: parent.height
-                color: root.ink
+                color: fill
                 Behavior on width { NumberAnimation { duration: 600; easing.type: Easing.OutCubic } }
             }
         }
@@ -445,7 +466,7 @@ PlasmoidItem {
 
     component Ring: Canvas {
         // Repinta si cambia el esquema de color.
-        readonly property string scheme: "" + root.ink + root.bg
+        readonly property string scheme: "" + root.ink + root.bg + root.accent
         onSchemeChanged: requestPaint()
         property real arc: 0.28
         implicitWidth: 16
@@ -457,7 +478,7 @@ PlasmoidItem {
             ctx.lineWidth = 1.5
             ctx.strokeStyle = String(root.shade(0.3))
             ctx.beginPath(); ctx.arc(width / 2, height / 2, r, 0, 2 * Math.PI); ctx.stroke()
-            ctx.strokeStyle = String(root.ink)
+            ctx.strokeStyle = String(root.accent)
             ctx.beginPath(); ctx.arc(width / 2, height / 2, r, 0, arc * 2 * Math.PI); ctx.stroke()
         }
         // A saltos de 30°: una animación continua repinta la pantalla entera en cada fotograma.
@@ -890,9 +911,9 @@ PlasmoidItem {
                         columns: 2
                         rowSpacing: 8
                         columnSpacing: 40
-                        Bar { label: "Cpu"; value: root.cpu; barWidth: 180 }
-                        Bar { label: "Ram"; value: root.mem; extra: root.memText; barWidth: 180 }
-                        Bar { label: "Disk"; value: root.disk; extra: root.diskText; barWidth: 180 }
+                        Bar { label: "Cpu"; value: root.cpu; fill: root.level(root.cpu); barWidth: 180 }
+                        Bar { label: "Ram"; value: root.mem; fill: root.level(root.mem); extra: root.memText; barWidth: 180 }
+                        Bar { label: "Disk"; value: root.disk; fill: root.level(root.disk); extra: root.diskText; barWidth: 180 }
                         Label { text: "Uptime " + root.uptimeText; font.pixelSize: 11 }
                     }
                 }
@@ -951,7 +972,7 @@ PlasmoidItem {
 
                         Canvas {
                             // Repinta si cambia el esquema de color.
-                            readonly property string scheme: "" + root.ink + root.bg
+                            readonly property string scheme: "" + root.ink + root.bg + root.accent
                             onSchemeChanged: requestPaint()
                             id: mapCanvas
                             anchors.fill: parent
@@ -1090,7 +1111,7 @@ PlasmoidItem {
         // CRT scanlines
         Canvas {
             // Repinta si cambia el esquema de color.
-            readonly property string scheme: "" + root.ink + root.bg
+            readonly property string scheme: "" + root.ink + root.bg + root.accent
             onSchemeChanged: requestPaint()
             anchors.fill: parent
             opacity: 0.06

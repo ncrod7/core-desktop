@@ -68,6 +68,7 @@ write_user_config() {
         local keys=(city latitude longitude)
         local w=(kwriteconfig6 --file "$rc" --group Containments --group "$c" --group Applets --group "$a" --group Configuration --group General)
         [[ $p == org.nico.core ]] && keys+=(vault)
+        v=$(get colorful); [[ -z $v ]] || "${w[@]}" --key colorful "$v"
         for k in $(sed -n "s/^${p#org.nico.}\.\(show[A-Za-z]*\)=.*/\1/p" "$STATE_FILE" 2>/dev/null); do
             "${w[@]}" --key "$k" "$(get "${p#org.nico.}.$k")"
         done
@@ -80,7 +81,7 @@ write_user_config() {
             fi
         done
     done < <(awk -F'[][]' '/^\[/ { c = ""; if (/^\[Containments\]\[[0-9]+\]\[Applets\]\[[0-9]+\]$/) { c = $4; a = $8 } next }
-        c && /^plugin=org\.nico\.core(hud)?$/ { print c, a, substr($0, 8) }' "$rc")
+        c && /^plugin=org\.nico\.core(hud|bar)?$/ { print c, a, substr($0, 8) }' "$rc")
 }
 
 reconfigure() {
@@ -161,14 +162,28 @@ if [[ -f $D/deps.conf ]]; then source "$D/deps.conf"; fi
 # Paneles de cada widget que se pueden ocultar (clave de su config, sin el "show"); los visibles ocupan el hueco.
 PANELS_CORE=(Notes:"Notas y tareas" Files:"Archivos" Weather:"Tiempo" Links:"Enlaces" Sys:"Sistema" Map:"Mapa de Obsidian")
 PANELS_HUD=(Calendar:"Calendario" System:"Sistema" Weather:"Tiempo" Media:"Música" Claude:"Mascota de Claude Code" Opencode:"Mascota de OpenCode (si lo tienes)" Codex:"Mascota de Codex (si lo tienes)" Top:"Procesos")
-SETTINGS=("city|text|Ciudad del tiempo" "vault|folder|Bóveda de Obsidian")
+SETTINGS=("city|text|Ciudad del tiempo" "vault|folder|Bóveda de Obsidian" "colorful|bool|Widgets en color (acento y colores de estado del esquema)")
 for p in "${PANELS_CORE[@]}"; do SETTINGS+=("core.show${p%%:*}|bool|Dashboard · ${p#*:}"); done
 for p in "${PANELS_HUD[@]}"; do SETTINGS+=("corehud.show${p%%:*}|bool|HUD · ${p#*:}"); done
 
-setting_get() { local v; v=$(get "$1"); [[ $1 == *.show* ]] && echo "${v:-true}" || echo "$v"; }
+setting_get() {
+    local v; v=$(get "$1")
+    case $1 in
+    *.show*) echo "${v:-true}" ;;
+    colorful) echo "${v:-false}" ;;
+    *) echo "$v" ;;
+    esac
+}
 setting_set() {
-    if [[ $1 != *.show* ]]; then "$ROOT/core-ctl" "$1" "$2"; return; fi
-    set_ "$1" "$2"
-    shell_js evaluateScript "desktops().forEach(function (d) { d.widgets('org.nico.${1%%.*}').forEach(function (w) {
-        w.currentConfigGroup = ['General']; w.writeConfig('${1#*.}', $2); w.reloadConfig() }) })" >/dev/null
+    case $1 in
+    *.show*) set_ "$1" "$2"; live_config "org.nico.${1%%.*}" "${1#*.}" "$2" ;;
+    colorful) set_ colorful "$2"; live_config 'org.nico.core(hud|bar)?' colorful "$2" ;;
+    *) "$ROOT/core-ctl" "$1" "$2" ;;
+    esac
+}
+# Escribe un ajuste en los widgets que ya están en el escritorio o en los paneles y los recarga.
+live_config() {
+    shell_js evaluateScript "desktops().concat(panels()).forEach(function (c) { c.widgets().forEach(function (w) {
+        if (!/^$1\$/.test(w.type)) return;
+        w.currentConfigGroup = ['General']; w.writeConfig('$2', $3); w.reloadConfig() }) })" >/dev/null
 }
