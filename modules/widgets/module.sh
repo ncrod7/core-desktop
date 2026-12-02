@@ -160,7 +160,7 @@ if [[ -f $D/deps.conf ]]; then source "$D/deps.conf"; fi
 
 # Paneles de cada widget que se pueden ocultar (clave de su config, sin el "show"); los visibles ocupan el hueco.
 PANELS_CORE=(Notes:"Notas y tareas" Files:"Archivos" Weather:"Tiempo" Links:"Enlaces" Sys:"Sistema" Map:"Mapa de Obsidian")
-PANELS_HUD=(Calendar:"Calendario" System:"Sistema" Weather:"Tiempo" Media:"Música" Claude:"Claude" Opencode:"OpenCode (si está instalado)" Top:"Procesos")
+PANELS_HUD=(Calendar:"Calendario" System:"Sistema" Weather:"Tiempo" Media:"Música" Claude:"Mascota de Claude Code" Opencode:"Mascota de OpenCode (si lo tienes)" Codex:"Mascota de Codex (si lo tienes)" Top:"Procesos")
 SETTINGS=("city|text|Ciudad del tiempo" "vault|folder|Bóveda de Obsidian")
 for p in "${PANELS_CORE[@]}"; do SETTINGS+=("core.show${p%%:*}|bool|Dashboard · ${p#*:}"); done
 for p in "${PANELS_HUD[@]}"; do SETTINGS+=("corehud.show${p%%:*}|bool|HUD · ${p#*:}"); done

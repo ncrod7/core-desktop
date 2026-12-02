@@ -222,9 +222,12 @@ PlasmoidItem {
     property bool showRemaining: false
 
     readonly property color clay: "#dd775b"
-    // El fantasma vive dentro de fullRepresentation: avisa aquí de si opencode está instalado.
+    // Las mascotas viven dentro de fullRepresentation: avisan aquí de si opencode y Codex están instalados.
     property bool ghostInstalled: false
+    property bool codexInstalled: false
     readonly property bool showGhost: cfg.showOpencode && ghostInstalled
+    readonly property bool showCodex: cfg.showCodex && codexInstalled
+    readonly property bool showAgents: cfg.showClaude || showGhost || showCodex
 
     function mmss(us) {
         const s = Math.max(0, Math.floor(us / 1000000))
@@ -435,7 +438,7 @@ PlasmoidItem {
                 }
             }
 
-            Rule { visible: (cfg.showCalendar || cfg.showSystem || cfg.showWeather) || (cfg.showMedia || cfg.showClaude || root.showGhost || cfg.showTop) }
+            Rule { visible: (cfg.showCalendar || cfg.showSystem || cfg.showWeather) || (cfg.showMedia || root.showAgents || cfg.showTop) }
 
             // ===== MIDDLE: calendar · system · weather =====
             RowLayout {
@@ -611,18 +614,18 @@ PlasmoidItem {
                 }
             }
 
-            Rule { visible: (cfg.showCalendar || cfg.showSystem || cfg.showWeather) && (cfg.showMedia || cfg.showClaude || root.showGhost || cfg.showTop) }
+            Rule { visible: (cfg.showCalendar || cfg.showSystem || cfg.showWeather) && (cfg.showMedia || root.showAgents || cfg.showTop) }
 
             // ===== BOTTOM: music · top =====
             RowLayout {
-                visible: (cfg.showMedia || cfg.showClaude || root.showGhost || cfg.showTop)
+                visible: (cfg.showMedia || root.showAgents || cfg.showTop)
                 Layout.fillWidth: true
                 Layout.preferredHeight: 200
                 Layout.fillHeight: !(cfg.showCalendar || cfg.showSystem || cfg.showWeather)
                 spacing: 36
 
                 RowLayout {
-                    visible: cfg.showMedia || cfg.showClaude || root.showGhost
+                    visible: cfg.showMedia || root.showAgents
                     Layout.fillWidth: true
                     Layout.preferredWidth: 1
                     // Con las dos mascotas no cabe en la mitad: la lista de procesos encoge sus barras.
@@ -637,7 +640,7 @@ PlasmoidItem {
                         readonly property bool hasLength: root.player !== null && root.player.length > 0
                         readonly property bool volumeVisible: root.now - root.volumeShownAt < 1500
                         Layout.preferredWidth: 520
-                        Layout.fillWidth: !cfg.showClaude && !root.showGhost
+                        Layout.fillWidth: !root.showAgents
                         Layout.fillHeight: true
                         spacing: 10
 
@@ -861,7 +864,7 @@ PlasmoidItem {
                         Item { Layout.fillHeight: true }
                     }
 
-                    VRule { visible: cfg.showMedia && (cfg.showClaude || root.showGhost) }
+                    VRule { visible: cfg.showMedia && (root.showAgents) }
 
                     // Mascotas de los agentes de código: reaccionan a su actividad en CLI, VS Code y Desktop
                     Mascot {
@@ -892,9 +895,27 @@ PlasmoidItem {
                         music: root.playing
                         onInstalledChanged: root.ghostInstalled = installed
                     }
+
+                    VRule { visible: (cfg.showClaude || root.showGhost) && root.showCodex }
+
+                    Mascot {
+                        visible: root.showCodex
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        title: "Codex"
+                        header: "CODEX"
+                        script: Qt.resolvedUrl("../code/codex.sh")
+                        dir: "codex"
+                        fluid: false
+                        imageSize: Qt.size(144, 132)
+                        accent: "#9d8cff"
+                        spinnerFrames: "▖▘▝▗"
+                        music: root.playing
+                        onInstalledChanged: root.codexInstalled = installed
+                    }
                 }
 
-                VRule { visible: (cfg.showMedia || cfg.showClaude || root.showGhost) && cfg.showTop }
+                VRule { visible: (cfg.showMedia || root.showAgents) && cfg.showTop }
 
                 RowLayout {
                     visible: cfg.showTop

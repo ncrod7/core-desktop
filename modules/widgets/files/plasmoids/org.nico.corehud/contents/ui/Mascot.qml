@@ -24,7 +24,7 @@ ColumnLayout {
     property bool music: false
     property var contextWindow: model => /haiku/.test(model) ? 200000 : 1000000
     // Sin el programa instalado no se muestra y se sondea cada minuto por si se instala.
-    property bool installed: header !== "OPENCODE"
+    property bool installed: header === "CLAUDE"
 
     spacing: 2
     Layout.minimumWidth: Math.max(imageSize.width, 190)
@@ -37,7 +37,7 @@ ColumnLayout {
         out.trim().split("\n").forEach(line => {
             const p = line.trim().split(/\s+/)
             if (p[0] === header) {
-                const o = header === "OPENCODE" ? 1 : 0
+                const o = header === "CLAUDE" ? 0 : 1
                 if (o) installed = p[1] === "1"
                 c.cli = Number(p[1 + o]); c.vs = Number(p[2 + o]); c.desk = Number(p[3 + o])
                 const code = Number(p[4 + o]), desk = Number(p[5 + o])

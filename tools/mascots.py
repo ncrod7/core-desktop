@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Genera los GIF del fantasma de opencode para Core HUD.
+"""Genera los GIF de las mascotas de Core HUD: el fantasma de opencode y el libro de Codex.
 
 Pixel art en una rejilla de 48x44 ampliada x3 (144x132: se ve nítido a tamaño real y ocupa poca RAM),
 fondo transparente. Un GIF por cada nombre que usa la lógica de la mascota en el HUD.
-Uso: tools/ghost.py [carpeta]   (por defecto, la carpeta images/ghost del plasmoide)
+Uso: tools/mascots.py ghost|codex [carpeta]   (por defecto, images/<personaje> del plasmoide)
 """
 import math
 import sys
@@ -12,13 +12,18 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 W, H, SCALE = 48, 44, 3
-OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parent.parent / \
-    "modules/widgets/files/plasmoids/org.nico.corehud/contents/images/ghost"
+CHAR = sys.argv[1] if len(sys.argv) > 1 else ""
+if CHAR not in ("ghost", "codex"):
+    sys.exit("uso: mascots.py ghost|codex [carpeta]")
+OUT = Path(sys.argv[2]) if len(sys.argv) > 2 else Path(__file__).resolve().parent.parent / \
+    "modules/widgets/files/plasmoids/org.nico.corehud/contents/images" / CHAR
 
 # Paleta indexada: el 0 es transparente.
 COLORS = ["#000000", "#e8e8e8", "#a8a8a8", "#111111", "#f5f5f5", "#2a2a2a", "#5ec8e5", "#6fdc8c",
-          "#ff5c5c", "#ffd166", "#3d7cc9", "#8a5a3c", "#c77dff", "#ff9f43"]
-CLEAR, BODY, SHADE, INK, PAPER, DARK, CYAN, GREEN, RED, YELLOW, BLUE, BROWN, PURPLE, ORANGE = range(len(COLORS))
+          "#ff5c5c", "#ffd166", "#3d7cc9", "#8a5a3c", "#c77dff", "#ff9f43", "#7c6cf0", "#4a3fa8"]
+CLEAR, BODY, SHADE, INK, PAPER, DARK, CYAN, GREEN, RED, YELLOW, BLUE, BROWN, PURPLE, ORANGE, COVER, SPINE = \
+    range(len(COLORS))
+MAIN = COVER if CHAR == "codex" else BODY
 PALETTE = [c for h in COLORS for c in bytes.fromhex(h[1:])]
 
 GLYPHS = {  # 3x5
@@ -46,11 +51,36 @@ def text(d, s, x, y, c):
                     px(d, x + k * 4 + col, y + r, c)
 
 
-def ghost(d, x=15, y=12, phase=0, eyes="open", look=(0, 0), arms=("down", "down"), squash=0, color=BODY,
-          mouth=None, brows=None, glasses=False):
-    """Fantasma de 18x19 con la esquina superior izquierda en (x, y)."""
+def book(d, x, y, h, phase, color):
+    """Libro (códice) con lomo dorado, cantos de página, etiqueta para la cara y patitas."""
+    rect(d, x, y, x + 2, y + h - 3, SPINE)
+    rect(d, x, y + 2, x + 2, y + 2, YELLOW)
+    rect(d, x, y + h - 6, x + 2, y + h - 6, YELLOW)
+    rect(d, x + 3, y, x + 15, y + h - 3, color)
+    rect(d, x + 16, y + 1, x + 17, y + h - 4, PAPER)
+    for r in range(y + 2, y + h - 4, 2):
+        px(d, x + 17, r, SHADE)
+    rect(d, x + 4, y + 3, x + 15, min(y + 14, y + h - 5), PAPER)
+    for k, fx in enumerate((x + 4, x + 11)):
+        lift = (phase + k) % 2
+        rect(d, fx, y + h - 2, fx + 2, y + h - 1 - lift, SPINE)
+
+
+def mascot(d, x=15, y=12, phase=0, eyes="open", look=(0, 0), arms=("down", "down"), squash=0, color=BODY,
+           mouth=None, brows=None, glasses=False):
+    """Personaje de 18x19 con la esquina superior izquierda en (x, y): fantasma o libro."""
     h = 19 - squash
     y += squash
+    if color == BODY:
+        color = MAIN
+    if CHAR == "codex":
+        book(d, x, y, h, phase, color)
+    else:
+        ghost(d, x, y, h, phase, color)
+    arms_and_face(d, x, y, eyes, look, arms, color, mouth, brows, glasses)
+
+
+def ghost(d, x, y, h, phase, color):
     rect(d, x + 4, y, x + 13, y, color)
     rect(d, x + 2, y + 1, x + 15, y + 1, color)
     rect(d, x + 1, y + 2, x + 16, y + 2, color)
@@ -59,6 +89,9 @@ def ghost(d, x=15, y=12, phase=0, eyes="open", look=(0, 0), arms=("down", "down"
     for c in range(18):  # falda ondulada
         length = 3 if ((c + phase) // 3) % 2 == 0 else 1
         rect(d, x + c, y + h - 3, x + c, y + h - 4 + length, SHADE if c == 17 else color)
+
+
+def arms_and_face(d, x, y, eyes, look, arms, color, mouth, brows, glasses):
     for side, arm in zip((-1, 1), arms):
         ax = x - 2 if side < 0 else x + 18
         if arm == "down":
@@ -137,13 +170,13 @@ def anim(name, n, ms):
 
 @anim("idle", 4, 300)
 def _(d, i):
-    ghost(d, y=12 + BOB[i], phase=i, eyes="closed" if i == 3 else "open")
+    mascot(d, y=12 + BOB[i], phase=i, eyes="closed" if i == 3 else "open")
 
 
 @anim("asleep-nightcap", 8, 500)
 def _(d, i):
     y = 13 + (i // 4)
-    ghost(d, y=y, phase=i // 2, eyes="closed")
+    mascot(d, y=y, phase=i // 2, eyes="closed")
     rect(d, 17, y - 2, 30, y, BLUE)  # gorro
     rect(d, 21, y - 4, 31, y - 3, BLUE)
     rect(d, 28, y - 5, 33, y - 5, BLUE)
@@ -156,7 +189,7 @@ def _(d, i):
 
 @anim("thinking", 8, 400)
 def _(d, i):
-    ghost(d, y=13 + BOB[i % 4], phase=i // 2, look=(1, -1))
+    mascot(d, y=13 + BOB[i % 4], phase=i // 2, look=(1, -1))
     rect(d, 32, 3, 44, 8, PAPER)
     px(d, 33, 9, PAPER); px(d, 32, 10, PAPER)
     for k in range(i % 4):
@@ -165,7 +198,7 @@ def _(d, i):
 
 @anim("typing", 8, 250)
 def _(d, i):
-    ghost(d, y=11, phase=i, look=(0, 1), arms=("down", "down"))
+    mascot(d, y=11, phase=i, look=(0, 1), arms=("down", "down"))
     rect(d, 12, 27, 35, 30, DARK)  # teclado
     for k in range(6):
         px(d, 14 + k * 3, 28, SHADE)
@@ -177,7 +210,7 @@ def _(d, i):
 
 
 def writing(d, i, glasses=False):
-    ghost(d, x=11, y=12 + BOB[i % 4], phase=i, look=(1, 1), arms=("down", "mid"), glasses=glasses)
+    mascot(d, x=11, y=12 + BOB[i % 4], phase=i, look=(1, 1), arms=("down", "mid"), glasses=glasses)
     rect(d, 33, 17, 44, 31, PAPER)
     for k in range(min(i // 2 + 1, 4)):
         w = 8 if k < i // 2 else 2 + (i % 2) * 3
@@ -200,7 +233,7 @@ def _(d, i):
 
 @anim("reading", 4, 600)
 def _(d, i):
-    ghost(d, y=11, phase=i, look=(-1 if i % 2 == 0 else 1, 2))
+    mascot(d, y=11, phase=i, look=(-1 if i % 2 == 0 else 1, 2))
     rect(d, 14, 24, 22, 31, PAPER)
     rect(d, 25, 24, 33, 31, PAPER)
     rect(d, 23, 24, 24, 31, BLUE)
@@ -212,7 +245,7 @@ def _(d, i):
 @anim("searching-code", 8, 200)
 def _(d, i):
     pos = [0, 2, 4, 6, 8, 6, 4, 2][i]
-    ghost(d, y=12 + BOB[i % 4], phase=i, look=(pos // 3 - 1, 1))
+    mascot(d, y=12 + BOB[i % 4], phase=i, look=(pos // 3 - 1, 1))
     mx, my = 13 + pos * 2, 25
     for a in range(12):
         ang = a * math.pi / 6
@@ -223,7 +256,7 @@ def _(d, i):
 
 @anim("searching-web", 8, 250)
 def _(d, i):
-    ghost(d, x=10, y=12 + BOB[i % 4], phase=i, look=(1, 0), arms=("down", "mid"))
+    mascot(d, x=10, y=12 + BOB[i % 4], phase=i, look=(1, 0), arms=("down", "mid"))
     cx, cy, r = 38, 21, 6
     for yy in range(-r, r + 1):
         for xx in range(-r, r + 1):
@@ -236,7 +269,7 @@ def _(d, i):
 
 
 def terminal(d, i, glasses=False):
-    ghost(d, y=8 + BOB[i % 4], phase=i, look=(0, 1), glasses=glasses)
+    mascot(d, y=8 + BOB[i % 4], phase=i, look=(0, 1), glasses=glasses)
     rect(d, 11, 27, 37, 35, PAPER)
     rect(d, 11, 27, 37, 27, DARK)
     px(d, 13, 30, DARK); px(d, 14, 31, DARK); px(d, 13, 32, DARK)
@@ -257,7 +290,7 @@ def _(d, i):
 
 @anim("gag-buffering", 6, 300)
 def _(d, i):
-    ghost(d, x=11, y=12, phase=i // 2, eyes="half", arms=("down", "mid"))
+    mascot(d, x=11, y=12, phase=i // 2, eyes="half", arms=("down", "mid"))
     x, y = 35, 14
     rect(d, x, y, x + 8, y, BROWN); rect(d, x, y + 14, x + 8, y + 14, BROWN)
     top, bottom = 5 - i, i
@@ -274,7 +307,7 @@ def _(d, i):
 
 @anim("committing", 8, 250)
 def _(d, i):
-    ghost(d, x=10, y=12 + BOB[i % 4], phase=i, look=(1, 0), arms=("down", "up"))
+    mascot(d, x=10, y=12 + BOB[i % 4], phase=i, look=(1, 0), arms=("down", "up"))
     n = i // 2 + 1
     for k in range(n):
         cy = 33 - k * 7
@@ -287,7 +320,7 @@ def _(d, i):
 
 @anim("gag-deploy", 10, 150)
 def _(d, i):
-    ghost(d, x=8, y=13, phase=i, eyes="wide", arms=("down", "up"), look=(1, -1))
+    mascot(d, x=8, y=13, phase=i, eyes="wide", arms=("down", "up"), look=(1, -1))
     rx, ry = 36, 30 - i * 3
     rect(d, rx, ry, rx + 3, ry + 7, PAPER)
     rect(d, rx + 1, ry - 2, rx + 2, ry - 1, PAPER)
@@ -299,7 +332,7 @@ def _(d, i):
 
 @anim("testing", 8, 250)
 def _(d, i):
-    ghost(d, x=10, y=12 + BOB[i % 4], phase=i, look=(1, 0), arms=("down", "mid"))
+    mascot(d, x=10, y=12 + BOB[i % 4], phase=i, look=(1, 0), arms=("down", "mid"))
     for k in range(3):
         y = 15 + k * 7
         rect(d, 34, y, 38, y + 4, PAPER)
@@ -311,7 +344,7 @@ def _(d, i):
 
 @anim("server-running", 6, 250)
 def _(d, i):
-    ghost(d, x=9, y=12 + BOB[i % 4], phase=i, look=(1, 0), arms=("down", "mid"))
+    mascot(d, x=9, y=12 + BOB[i % 4], phase=i, look=(1, 0), arms=("down", "mid"))
     rect(d, 33, 11, 44, 33, DARK)
     for k in range(3):
         y = 13 + k * 7
@@ -323,20 +356,20 @@ def _(d, i):
 
 @anim("directing-helpers", 8, 250)
 def _(d, i):
-    ghost(d, y=10, phase=i, arms=("up" if i % 4 < 2 else "down", "down" if i % 4 < 2 else "up"))
+    mascot(d, y=10, phase=i, arms=("up" if i % 4 < 2 else "down", "down" if i % 4 < 2 else "up"))
     for k, sx in enumerate((3, 37)):
         sy = 30 + (1 if (i + k * 2) % 4 < 2 else 0)
-        rect(d, sx + 1, sy, sx + 6, sy, BODY)
-        rect(d, sx, sy + 1, sx + 7, sy + 7, BODY)
+        rect(d, sx + 1, sy, sx + 6, sy, MAIN)
+        rect(d, sx, sy + 1, sx + 7, sy + 7, MAIN)
         for c in range(8):
             if (c + i) % 3:
-                px(d, sx + c, sy + 8, BODY)
+                px(d, sx + c, sy + 8, MAIN)
         px(d, sx + 2, sy + 3, INK); px(d, sx + 5, sy + 3, INK)
 
 
 @anim("plan-progress", 8, 250)
 def _(d, i):
-    ghost(d, y=14 + BOB[i % 4], phase=i, look=(0, -1))
+    mascot(d, y=14 + BOB[i % 4], phase=i, look=(0, -1))
     rect(d, 10, 4, 37, 9, PAPER)
     rect(d, 11, 5, 36, 8, DARK)
     rect(d, 12, 6, 12 + (i + 1) * 3, 7, CYAN)
@@ -346,7 +379,7 @@ def _(d, i):
 
 @anim("using-tool", 6, 200)
 def _(d, i):
-    ghost(d, x=10, y=12 + BOB[i % 4], phase=i, look=(1, 0), arms=("down", "up"))
+    mascot(d, x=10, y=12 + BOB[i % 4], phase=i, look=(1, 0), arms=("down", "up"))
     up = i % 2 == 0
     if up:
         rect(d, 34, 10, 35, 22, SHADE)
@@ -361,21 +394,21 @@ def _(d, i):
 
 @anim("waiting-for-you", 3, 700)
 def _(d, i):
-    ghost(d, y=13 + (i % 2), phase=i, eyes="wide")
+    mascot(d, y=13 + (i % 2), phase=i, eyes="wide")
     if i != 2:
         text(d, "!", 22, 3, YELLOW)
 
 
 @anim("gag-prompt", 6, 300)
 def _(d, i):
-    ghost(d, y=13 + BOB[i % 4], phase=i, look=(-1 if i < 3 else 1, -1))
+    mascot(d, y=13 + BOB[i % 4], phase=i, look=(-1 if i < 3 else 1, -1))
     text(d, "?", 10 if i < 3 else 34, 4, YELLOW)
 
 
 @anim("done", 10, 140)
 def _(d, i):
     jump = [0, -2, -3, -2, 0, 0, -2, -3, -2, 0][i]
-    ghost(d, y=14 + jump, phase=i, eyes="happy", arms=("up", "up"), mouth="smile")
+    mascot(d, y=14 + jump, phase=i, eyes="happy", arms=("up", "up"), mouth="smile")
     if i >= 2:
         for k, (sx, sy) in enumerate([(6, 8), (40, 10), (9, 28), (39, 30)]):
             if (i + k) % 2:
@@ -388,13 +421,13 @@ def _(d, i):
 
 @anim("error", 6, 160)
 def _(d, i):
-    ghost(d, x=15 + [-1, 1, -1, 1, 0, 0][i], y=13, phase=i, eyes="x", mouth="o")
+    mascot(d, x=15 + [-1, 1, -1, 1, 0, 0][i], y=13, phase=i, eyes="x", mouth="o")
     text(d, "!", 22, 4, RED)
 
 
 @anim("gag-hallucinate", 8, 150)
 def _(d, i):
-    ghost(d, y=12 + BOB[i % 4], phase=i, eyes="spiral", color=[BODY, PURPLE, CYAN, YELLOW][i % 4])
+    mascot(d, y=12 + BOB[i % 4], phase=i, eyes="spiral", color=[MAIN, PURPLE, CYAN, YELLOW][i % 4])
     for k in range(6):
         ang = (i * 0.6 + k * math.pi / 3)
         px(d, 24 + round(17 * math.cos(ang)), 21 + round(14 * math.sin(ang)), [PURPLE, CYAN, YELLOW, GREEN][k % 4])
@@ -402,7 +435,7 @@ def _(d, i):
 
 def compact(d, i, arrows):
     s = [0, 2, 4, 6, 6, 4, 2, 0][i]
-    ghost(d, y=12, phase=i, squash=s, eyes="closed" if s >= 4 else "open", arms=("mid", "mid"))
+    mascot(d, y=12, phase=i, squash=s, eyes="closed" if s >= 4 else "open", arms=("mid", "mid"))
     if arrows:
         for ax in (10, 37):
             rect(d, ax, 6 + s, ax, 10 + s, CYAN)
@@ -421,14 +454,14 @@ def _(d, i):
 
 @anim("context-nearly-full", 4, 400)
 def _(d, i):
-    ghost(d, y=12 + BOB[i], phase=i, brows="worried")
+    mascot(d, y=12 + BOB[i], phase=i, brows="worried")
     rect(d, 34, 14 + i * 2, 35, 15 + i * 2, CYAN)
     px(d, 34, 13 + i * 2, CYAN)
 
 
 @anim("gag-tokens", 6, 250)
 def _(d, i):
-    ghost(d, y=14, phase=i, eyes="wide", arms=("up", "up"))
+    mascot(d, y=14, phase=i, eyes="wide", arms=("up", "up"))
     for k, cx in enumerate((8, 20, 30, 40)):
         cy = ((i * 4 + k * 9) % 40) + 1
         rect(d, cx, cy, cx + 2, cy + 2, YELLOW)
@@ -439,14 +472,14 @@ def _(d, i):
 def _(d, i):
     dx = [-2, -1, 0, 1, 2, 1, 0, -1][i]
     arms = ("up", "down") if i < 4 else ("down", "up")
-    ghost(d, x=15 + dx, y=12 + BOB[i % 4], phase=i, eyes="happy", arms=arms)
+    mascot(d, x=15 + dx, y=12 + BOB[i % 4], phase=i, eyes="happy", arms=arms)
     for k, (nx, ny) in enumerate([(6, 10), (40, 14)]):
         y = ny - ((i + k * 3) % 4)
         rect(d, nx, y, nx, y + 4, PURPLE); rect(d, nx - 2, y + 3, nx - 1, y + 4, PURPLE); rect(d, nx, y, nx + 2, y, PURPLE)
 
 
 def greeting(d, i, crown=False):
-    ghost(d, y=13, phase=i, eyes="happy", arms=("down", "up" if i % 2 == 0 else "mid"), mouth="smile")
+    mascot(d, y=13, phase=i, eyes="happy", arms=("down", "up" if i % 2 == 0 else "mid"), mouth="smile")
     if crown:
         rect(d, 19, 9, 30, 11, YELLOW)
         for cx in (19, 24, 29):
@@ -467,7 +500,7 @@ def _(d, i):
 @anim("gag-coffee", 8, 300)
 def _(d, i):
     sip = i in (4, 5)
-    ghost(d, y=12, phase=i // 2, eyes="happy" if sip else "open", look=(0, 1), arms=("down", "front"))
+    mascot(d, y=12, phase=i // 2, eyes="happy" if sip else "open", look=(0, 1), arms=("down", "front"))
     my = 24 - (2 if sip else 0)
     rect(d, 27, my, 33, my + 7, PAPER)
     rect(d, 28, my + 1, 32, my + 2, BROWN)
@@ -480,14 +513,14 @@ def _(d, i):
 @anim("gag-robot", 8, 200)
 def _(d, i):
     dx = [0, 0, 2, 2, 0, 0, -2, -2][i]
-    ghost(d, x=15 + dx, y=14, phase=0, eyes="square", arms=("mid", "mid"))
+    mascot(d, x=15 + dx, y=14, phase=0, eyes="square", arms=("mid", "mid"))
     rect(d, 24 + dx, 9, 24 + dx, 13, SHADE)
     rect(d, 23 + dx, 7, 25 + dx, 8, RED if i % 2 else YELLOW)
 
 
 @anim("gag-nap", 8, 500)
 def _(d, i):
-    ghost(d, y=13 + (i // 4), phase=i // 2, eyes="closed")
+    mascot(d, y=13 + (i // 4), phase=i // 2, eyes="closed")
     for k in range(2):
         t = (i + k * 4) % 8
         text(d, "z", 34 + t // 2, 10 - t, SHADE)
@@ -495,12 +528,12 @@ def _(d, i):
 
 @anim("walking", 16, 120)
 def _(d, i):
-    ghost(d, x=3 + i * 2, y=12 + BOB[i % 4], phase=i * 2, look=(1, 0))
+    mascot(d, x=3 + i * 2, y=12 + BOB[i % 4], phase=i * 2, look=(1, 0))
 
 
 @anim("peseta", 6, 200)
 def _(d, i):
-    ghost(d, x=15 + (i % 2), y=12, phase=i, eyes="open", brows="angry", mouth="big",
+    mascot(d, x=15 + (i % 2), y=12, phase=i, eyes="open", brows="angry", mouth="big",
           color=RED if i % 2 else BODY, arms=("up", "up"))
     text(d, "BOO", 18, 2, RED if i % 2 == 0 else YELLOW)
 
@@ -512,7 +545,7 @@ PARTICLES = [(math.cos(k * 2 * math.pi / 20) * (1 + (k % 3) * 0.4), math.sin(k *
 @anim("explode", 23, 200)
 def _(d, i):
     if i < 4:
-        ghost(d, x=15 + (1 if i % 2 else -1), y=12, phase=i, eyes="wide", mouth="o", color=BODY if i % 2 else ORANGE)
+        mascot(d, x=15 + (1 if i % 2 else -1), y=12, phase=i, eyes="wide", mouth="o", color=BODY if i % 2 else ORANGE)
     elif i < 18:
         t = i - 3
         for k, (vx, vy) in enumerate(PARTICLES):
@@ -523,7 +556,7 @@ def _(d, i):
             rect(d, x, y, x + (1 if t < 5 else 0), y + (1 if t < 5 else 0), c)
     else:
         im_rows = (i - 17) * 4
-        ghost(d, y=12, eyes="closed" if i < 22 else "open")
+        mascot(d, y=12, eyes="closed" if i < 22 else "open")
         rect(d, 0, 12 + im_rows, W - 1, H - 1, CLEAR)
 
 
