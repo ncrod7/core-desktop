@@ -10,11 +10,18 @@ import org.kde.taskmanager as TaskManager
 PlasmoidItem {
     id: root
 
+    // Colores del esquema de color de KDE: con el esquema Core salen los grises de siempre.
+    Kirigami.Theme.colorSet: Kirigami.Theme.Window
+    Kirigami.Theme.inherit: false
+    readonly property color bg: Kirigami.Theme.backgroundColor
+    readonly property color ink: Kirigami.Theme.textColor
+    readonly property color dim: shade(0.49)
+    readonly property color rule: shade(0.26)
+    readonly property color chip: shade(0.82)
+    readonly property color alert: Kirigami.Theme.negativeTextColor
+    // Mezcla del texto sobre el fondo: 0 = fondo, 1 = texto.
+    function shade(t) { return Qt.tint(bg, Qt.rgba(ink.r, ink.g, ink.b, t)) }
     readonly property string mono: "JetBrainsMono Nerd Font Mono"
-    readonly property color ink: "#e6e6e6"
-    readonly property color dim: "#707070"
-    readonly property color rule: "#3c3c3c"
-    readonly property color chip: "#bdbdbd"
 
     property real cpu: 0
     property real mem: 0
@@ -159,7 +166,7 @@ PlasmoidItem {
             id: cellLabel
             anchors.centerIn: parent
             width: Math.min(implicitWidth, cell.width - 12)
-            color: cell.active ? "#000000" : (cell.muted ? root.dim : root.ink)
+            color: cell.active ? root.bg : (cell.muted ? root.dim : root.ink)
         }
         SequentialAnimation on opacity {
             running: cell.alert
@@ -185,13 +192,13 @@ PlasmoidItem {
         signal clicked()
         implicitWidth: chipLabel.implicitWidth + 16
         implicitHeight: 22
-        color: warn ? "#ffffff" : (chipMouse.containsMouse ? "#ffffff" : root.chip)
+        color: warn ? root.ink : (chipMouse.containsMouse ? root.ink : root.chip)
         border.width: warn ? 2 : 0
-        border.color: "#c86464"
+        border.color: root.alert
         Label {
             id: chipLabel
             anchors.centerIn: parent
-            color: "#000000"
+            color: root.bg
             font.pixelSize: 10
         }
         MouseArea {
@@ -283,8 +290,8 @@ PlasmoidItem {
             mainItem: Rectangle {
                 width: 600
                 height: 560
-                color: "#000000"
-                border.color: "#8a8a8a"
+                color: root.bg
+                border.color: root.shade(0.6)
                 border.width: 1
 
                 ColumnLayout {
@@ -331,7 +338,7 @@ PlasmoidItem {
                                 font.family: root.mono
                                 font.pixelSize: 14
                                 selectionColor: root.ink
-                                selectedTextColor: "#000000"
+                                selectedTextColor: root.bg
                                 clip: true
                                 onTextChanged: {
                                     root.appQuery = text
@@ -389,7 +396,7 @@ PlasmoidItem {
                                 spacing: 12
                                 Label {
                                     text: root.pad(appRow.index + 1)
-                                    color: appRow.current ? "#000000" : root.dim
+                                    color: appRow.current ? root.bg : root.dim
                                     font.pixelSize: 10
                                     Layout.preferredWidth: 26
                                 }
@@ -402,7 +409,7 @@ PlasmoidItem {
                                 }
                                 Text {
                                     text: appRow.modelData.name
-                                    color: appRow.current ? "#000000" : root.ink
+                                    color: appRow.current ? root.bg : root.ink
                                     font.family: root.mono
                                     font.pixelSize: 13
                                     elide: Text.ElideRight
@@ -411,7 +418,7 @@ PlasmoidItem {
                                 Text {
                                     Layout.fillWidth: true
                                     text: appRow.modelData.generic
-                                    color: appRow.current ? "#333333" : root.dim
+                                    color: appRow.current ? root.shade(0.22) : root.dim
                                     font.family: root.mono
                                     font.pixelSize: 11
                                     elide: Text.ElideRight

@@ -18,6 +18,8 @@ ColumnLayout {
     property color accent: "#dd775b"
     property color ink: "#e6e6e6"
     property color dim: "#707070"
+    property color bg: "#000000"
+    function shade(t) { return Qt.tint(bg, Qt.rgba(ink.r, ink.g, ink.b, t)) }
     property string mono: "JetBrainsMono Nerd Font Mono"
     property string spinnerFrames: "·✢✳✶✻✽✻✶✳✢"
     // Música sonando: baila en vez de esperar.
@@ -312,11 +314,11 @@ ColumnLayout {
                 Rectangle {
                     anchors.verticalCenter: parent.verticalCenter
                     width: 5; height: 5; radius: 2.5
-                    color: modelData[1] ? m.accent : "#333333"
+                    color: modelData[1] ? m.accent : m.shade(0.22)
                 }
                 Text {
                     text: modelData[0]
-                    color: modelData[1] ? m.ink : "#4a4a4a"
+                    color: modelData[1] ? m.ink : m.shade(0.32)
                     font.family: m.mono
                     font.pixelSize: 9
                     font.letterSpacing: 1

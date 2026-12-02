@@ -13,7 +13,7 @@ QQC2.ApplicationWindow {
     width: 1040
     height: 680
     visible: true
-    color: "#000000"
+    color: Theme.bg
 
     property var modules: []
     property string accent: ""
@@ -63,9 +63,9 @@ QQC2.ApplicationWindow {
     Rectangle {
         anchors.fill: parent
         anchors.margins: 10
-        color: "#000000"
+        color: Theme.bg
         radius: 16
-        border.color: "#8a8a8a"
+        border.color: Theme.shade(0.6)
         border.width: 1
 
         ColumnLayout {

@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import org.kde.kirigami as Kirigami
 import QtQuick.Effects
 import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.plasmoid
@@ -9,13 +10,20 @@ import org.kde.plasma.private.mpris as Mpris
 PlasmoidItem {
     id: root
 
+    // Colores del esquema de color de KDE: con el esquema Core salen los grises de siempre.
+    Kirigami.Theme.colorSet: Kirigami.Theme.Window
+    Kirigami.Theme.inherit: false
+    readonly property color bg: Kirigami.Theme.backgroundColor
+    readonly property color ink: Kirigami.Theme.textColor
+    readonly property color dim: shade(0.49)
+    readonly property color rule: shade(0.26)
+    readonly property color chip: shade(0.82)
+    readonly property color alert: Kirigami.Theme.negativeTextColor
+    // Mezcla del texto sobre el fondo: 0 = fondo, 1 = texto.
+    function shade(t) { return Qt.tint(bg, Qt.rgba(ink.r, ink.g, ink.b, t)) }
     readonly property string mono: "JetBrainsMono Nerd Font Mono"
     readonly property string pixel: "Doto"
-    readonly property color ink: "#e6e6e6"
     readonly property var cfg: Plasmoid.configuration
-    readonly property color dim: "#707070"
-    readonly property color rule: "#3c3c3c"
-    readonly property color chip: "#bdbdbd"
 
     property date now: new Date()
     readonly property real dayProgress: (now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds()) / 86400
@@ -276,11 +284,11 @@ PlasmoidItem {
         signal clicked()
         implicitWidth: chipLabel.implicitWidth + 16
         implicitHeight: 20
-        color: chipMouse.containsMouse || active ? "#ffffff" : root.chip
+        color: chipMouse.containsMouse || active ? root.ink : root.chip
         Label {
             id: chipLabel
             anchors.centerIn: parent
-            color: "#000000"
+            color: root.bg
             font.pixelSize: 10
         }
         MouseArea {
@@ -312,6 +320,9 @@ PlasmoidItem {
         Label { text: label + " " + Math.round(value * 100) + "%"; font.pixelSize: 11 }
     }
     component Graph: Canvas {
+        // Repinta si cambia el esquema de color.
+        readonly property string scheme: "" + root.ink + root.bg
+        onSchemeChanged: requestPaint()
         id: graph
         property var values: []
         onValuesChanged: requestPaint()
@@ -319,13 +330,13 @@ PlasmoidItem {
         onPaint: {
             const ctx = getContext("2d")
             ctx.reset()
-            ctx.strokeStyle = "#2a2a2a"
+            ctx.strokeStyle = String(root.shade(0.18))
             ctx.lineWidth = 1
             for (let g = 1; g < 4; g++) {
                 const gy = Math.round(height * g / 4) + 0.5
                 ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(width, gy); ctx.stroke()
             }
-            ctx.strokeStyle = "#5a5a5a"
+            ctx.strokeStyle = String(root.shade(0.39))
             ctx.strokeRect(0.5, 0.5, width - 1, height - 1)
             if (values.length < 2)
                 return
@@ -343,12 +354,15 @@ PlasmoidItem {
                 const px = x0 + i * step, py = height - 1 - v * (height - 2)
                 i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)
             })
-            ctx.strokeStyle = "#e6e6e6"
+            ctx.strokeStyle = String(root.ink)
             ctx.lineWidth = 1.5
             ctx.stroke()
         }
     }
     component Ring: Canvas {
+        // Repinta si cambia el esquema de color.
+        readonly property string scheme: "" + root.ink + root.bg
+        onSchemeChanged: requestPaint()
         property real value: 0
         property real lineWidth: 2
         property bool spin: false
@@ -358,9 +372,9 @@ PlasmoidItem {
             ctx.reset()
             const r = Math.min(width, height) / 2 - lineWidth
             ctx.lineWidth = lineWidth
-            ctx.strokeStyle = "#333333"
+            ctx.strokeStyle = String(root.shade(0.22))
             ctx.beginPath(); ctx.arc(width / 2, height / 2, r, 0, 2 * Math.PI); ctx.stroke()
-            ctx.strokeStyle = "#e6e6e6"
+            ctx.strokeStyle = String(root.ink)
             ctx.beginPath(); ctx.arc(width / 2, height / 2, r, -Math.PI / 2, -Math.PI / 2 + value * 2 * Math.PI); ctx.stroke()
         }
         // A saltos de 30°: una animación continua repinta la pantalla entera en cada fotograma.
@@ -376,9 +390,9 @@ PlasmoidItem {
         readonly property real fit: Math.min(width / design.width, height / design.height)
         Layout.preferredWidth: design.width
         Layout.preferredHeight: design.height
-        color: "#000000"
+        color: root.bg
         radius: 16
-        border.color: "#8a8a8a"
+        border.color: root.shade(0.6)
         border.width: 1
         clip: true
 
@@ -492,11 +506,11 @@ PlasmoidItem {
                                 Layout.fillHeight: true
                                 color: modelData.today ? root.ink : "transparent"
                                 border.width: modelData.day && !modelData.today ? 1 : 0
-                                border.color: "#1e1e1e"
+                                border.color: root.shade(0.13)
                                 Text {
                                     anchors.centerIn: parent
                                     text: modelData.day || ""
-                                    color: modelData.today ? "#000000" : (modelData.weekend ? root.dim : root.ink)
+                                    color: modelData.today ? root.bg : (modelData.weekend ? root.dim : root.ink)
                                     font.family: root.mono
                                     font.pixelSize: 13
                                 }
@@ -567,7 +581,7 @@ PlasmoidItem {
                             Text {
                                 anchors.centerIn: parent
                                 text: root.wGlyph
-                                color: "#000000"
+                                color: root.bg
                                 font.family: root.mono
                                 font.pixelSize: 40
                             }
@@ -597,7 +611,7 @@ PlasmoidItem {
                             Item {
                                 Layout.fillWidth: true
                                 implicitHeight: 6
-                                Rectangle { anchors.fill: parent; color: "#1e1e1e" }
+                                Rectangle { anchors.fill: parent; color: root.shade(0.13) }
                                 Rectangle {
                                     readonly property real span: Math.max(1, root.fcMax - root.fcMin)
                                     x: parent.width * (modelData.min - root.fcMin) / span
@@ -668,7 +682,7 @@ PlasmoidItem {
                                     anchors.centerIn: parent
                                     visible: art.status !== Image.Ready
                                     text: ""
-                                    color: "#000000"
+                                    color: root.bg
                                     font.family: root.mono
                                     font.pixelSize: 34
                                 }
@@ -776,7 +790,7 @@ PlasmoidItem {
                                     x: index * dots.step
                                     anchors.verticalCenter: parent.verticalCenter
                                     width: 4; height: 4
-                                    color: played ? root.ink : previewed ? root.dim : "#2a2a2a"
+                                    color: played ? root.ink : previewed ? root.dim : root.shade(0.18)
                                 }
                             }
                             Rectangle {
@@ -784,7 +798,7 @@ PlasmoidItem {
                                 x: Math.round(dots.knobX - width / 2)
                                 width: 3
                                 height: parent.height
-                                color: "#ffffff"
+                                color: root.ink
                             }
                             MouseArea {
                                 id: seekMouse
@@ -808,7 +822,7 @@ PlasmoidItem {
                                       : seekMouse.containsMouse ? root.mmss(Math.max(0, Math.min(1, seekMouse.mouseX / dots.width)) * root.player.length)
                                       : root.showRemaining ? "-" + root.mmss(root.player.length - root.livePos)
                                       : root.mmss(root.livePos)
-                                color: seekMouse.containsMouse ? "#ffffff" : root.ink
+                                color: seekMouse.containsMouse ? root.ink : root.ink
                                 font.pixelSize: 26
                                 MouseArea {
                                     anchors.fill: parent
@@ -875,6 +889,9 @@ PlasmoidItem {
                         script: Qt.resolvedUrl("../code/claude.sh")
                         accent: root.clay
                         music: root.playing
+                        ink: root.ink
+                        dim: root.dim
+                        bg: root.bg
                     }
 
                     VRule { visible: cfg.showClaude && root.showGhost }
@@ -893,6 +910,9 @@ PlasmoidItem {
                         spinnerFrames: "◜◠◝◞◡◟"
                         contextWindow: model => 200000
                         music: root.playing
+                        ink: root.ink
+                        dim: root.dim
+                        bg: root.bg
                         onInstalledChanged: root.ghostInstalled = installed
                     }
 
@@ -911,6 +931,9 @@ PlasmoidItem {
                         accent: "#9d8cff"
                         spinnerFrames: "▖▘▝▗"
                         music: root.playing
+                        ink: root.ink
+                        dim: root.dim
+                        bg: root.bg
                         onInstalledChanged: root.codexInstalled = installed
                     }
                 }
@@ -939,11 +962,11 @@ PlasmoidItem {
                                 Item {
                                     Layout.fillWidth: true
                                     implicitHeight: 5
-                                    Rectangle { anchors.fill: parent; color: "#1e1e1e" }
+                                    Rectangle { anchors.fill: parent; color: root.shade(0.13) }
                                     Rectangle {
                                         width: parent.width * modelData.rss / Math.max(1, root.topProcs[0].rss)
                                         height: parent.height
-                                        color: index === 0 ? root.ink : "#9a9a9a"
+                                        color: index === 0 ? root.ink : root.shade(0.67)
                                     }
                                 }
                                 Label { text: root.human(modelData.rss); color: root.dim; font.pixelSize: 11; Layout.preferredWidth: 70; horizontalAlignment: Text.AlignRight }
@@ -956,11 +979,14 @@ PlasmoidItem {
         }
 
         Canvas {
+            // Repinta si cambia el esquema de color.
+            readonly property string scheme: "" + root.ink + root.bg
+            onSchemeChanged: requestPaint()
             anchors.fill: parent
             opacity: 0.06
             onPaint: {
                 const ctx = getContext("2d")
-                ctx.fillStyle = "#ffffff"
+                ctx.fillStyle = String(root.ink)
                 for (let y = 0; y < height; y += 3)
                     ctx.fillRect(0, y, width, 1)
             }

@@ -12,7 +12,7 @@ QQC2.ApplicationWindow {
     width: 1040
     height: 680
     visible: true
-    color: "#000000"
+    color: Theme.bg
 
     readonly property string mono: Theme.mono
     readonly property color ink: Theme.ink
@@ -134,9 +134,9 @@ QQC2.ApplicationWindow {
     Rectangle {
         anchors.fill: parent
         anchors.margins: 10
-        color: "#000000"
+        color: Theme.bg
         radius: 16
-        border.color: "#8a8a8a"
+        border.color: Theme.shade(0.6)
         border.width: 1
 
         ColumnLayout {
@@ -189,7 +189,7 @@ QQC2.ApplicationWindow {
                             readonly property bool selected: modelData.name === root.current
                             Layout.fillWidth: true
                             implicitHeight: 52
-                            color: selected ? "#141414" : "transparent"
+                            color: selected ? Theme.shade(0.09) : "transparent"
                             border.color: selected ? root.dim : "transparent"
                             MouseArea {
                                 anchors.fill: parent

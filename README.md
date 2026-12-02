@@ -46,7 +46,7 @@ Antes de aplicar un módulo se guarda una copia de lo que sustituye (en `~/.loca
 
 | Módulo | Ajustes |
 |---|---|
-| `look` | Color de acento, esquema de color, fuente del sistema, tamaño de letra y fuente monoespaciada |
+| `look` | Color de acento, esquema de color (también lo siguen Core Bar, Core HUD, Core Dashboard y Core Settings), fuente del sistema, tamaño de letra y fuente monoespaciada |
 | `widgets` | Ciudad del tiempo, bóveda de Obsidian y qué paneles enseñan el Dashboard y el HUD (los visibles ocupan el hueco de los ocultos) |
 | `wallpaper` | Color, velocidad, brillo, glitch, líneas de barrido y curvatura |
 | `lockscreen` | Estilo del reloj (puntos, simple, apilado), tamaño, fecha, fuente y colores; rejilla (activar, colores, celda y velocidad) y color de fondo |

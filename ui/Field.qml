@@ -17,7 +17,7 @@ Rectangle {
         verticalAlignment: TextInput.AlignVCenter
         color: Theme.ink
         selectionColor: Theme.ink
-        selectedTextColor: "#000000"
+        selectedTextColor: Theme.bg
         font.family: Theme.mono
         font.pixelSize: 12
         clip: true

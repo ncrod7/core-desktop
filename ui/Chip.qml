@@ -8,11 +8,11 @@ Rectangle {
     implicitWidth: chipLabel.implicitWidth + 16
     implicitHeight: 20
     opacity: enabled ? 1 : 0.4
-    color: chipMouse.containsMouse || active ? "#ffffff" : Theme.chip
+    color: chipMouse.containsMouse || active ? Theme.ink : Theme.chip
     Label {
         id: chipLabel
         anchors.centerIn: parent
-        color: "#000000"
+        color: Theme.bg
         font.pixelSize: 10
     }
     MouseArea {
