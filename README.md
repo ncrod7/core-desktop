@@ -30,7 +30,7 @@ El instalador pregunta qué módulos quieres, si quieres un color de acento y de
 |---|---|
 | `look` | Esquema de color Core, estilo Darkly, tema de Plasma, iconos, cursor, fuentes JetBrainsMono Nerd Font y decoración Monochrome |
 | `widgets` | Paneles y widgets: Core Bar, Core HUD y Core Dashboard, con la fuente Doto (OFL) |
-| `wallpaper` | Fondo animado Faulty Terminal en el escritorio y en la pantalla de bloqueo |
+| `wallpaper` | Fondo animado Faulty Terminal en el escritorio y en la pantalla de bloqueo. Es opcional y no viene marcado: sin él el fondo es negro liso |
 | `lockscreen` | Pantalla de bloqueo con reloj de puntos (fuente Ndot) y rejilla animada que se ilumina bajo el ratón. Modifica el bloqueo de Plasma en `/usr/share`, así que pide contraseña de administrador; un hook de pacman lo vuelve a aplicar cuando se actualiza `plasma-desktop` |
 | `terminal` | Perfil de Konsole, fish, btop, fastfetch y starship |
 

@@ -18,15 +18,21 @@ if [[ ${1:-} == --all ]]; then
     for l in "${MODS[@]}"; do chosen+=("${l%%$'\t'*}"); done
 elif [[ -n $GUI ]]; then
     args=()
-    for l in "${MODS[@]}"; do IFS=$'\t' read -r m _ d <<<"$l"; args+=("$m" "$d" on); done
+    # wallpaper (fondo animado) es opcional: por defecto el tema deja el fondo negro liso.
+    for l in "${MODS[@]}"; do IFS=$'\t' read -r m _ d <<<"$l"; args+=("$m" "$d" "$([[ $m == wallpaper ]] && echo off || echo on)"); done
     out=$(kdialog --title "Core Desktop" --separate-output --checklist "¿Qué partes quieres instalar?" "${args[@]}") || exit 0
     mapfile -t chosen <<<"$out"
     [[ -n ${chosen[0]} ]] || chosen=()
 else
     for l in "${MODS[@]}"; do
         IFS=$'\t' read -r m _ d <<<"$l"
-        read -rp "¿Instalar $m ($d)? [S/n] " a
-        [[ ${a,,} == n* ]] || chosen+=("$m")
+        if [[ $m == wallpaper ]]; then
+            read -rp "¿Instalar $m ($d)? [s/N] " a
+            [[ ${a,,} == s* ]] && chosen+=("$m")
+        else
+            read -rp "¿Instalar $m ($d)? [S/n] " a
+            [[ ${a,,} == n* ]] || chosen+=("$m")
+        fi
     done
 fi
 ((${#chosen[@]})) || { echo "Nada que instalar."; exit 0; }
