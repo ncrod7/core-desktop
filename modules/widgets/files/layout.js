@@ -91,27 +91,8 @@ var layout = {
                     "plugin": "org.nico.corebar"
                 },
                 {
-                    "config": {},
+                    "config": {"/General": {"hiddenItems": "org.kde.kdeconnect,org.kde.kscreen,org.kde.plasma.bluetooth,org.kde.plasma.cameraindicator,org.kde.plasma.clipboard,org.kde.plasma.devicenotifier,org.kde.plasma.manage-inputmethod,org.kde.plasma.mediacontroller,org.kde.plasma.notifications,org.kde.plasma.keyboardindicator,org.kde.plasma.weather,org.kde.plasma.battery,org.kde.plasma.brightness,org.kde.plasma.dwellclicker,org.kde.plasma.keyboardlayout,org.kde.plasma.networkmanagement,org.kde.plasma.volume"}},
                     "plugin": "org.kde.plasma.systemtray"
-                },
-                {
-                    "config": {
-                        "/": {
-                            "popupHeight": "451",
-                            "popupWidth": "560"
-                        },
-                        "/Appearance": {
-                            "autoFontAndSize": "false",
-                            "customDateFormat": "dd.MM.yy",
-                            "dateDisplayFormat": "1",
-                            "dateFormat": "custom",
-                            "fontFamily": "JetBrainsMono Nerd Font Mono",
-                            "fontSize": "10",
-                            "fontWeight": "400",
-                            "showSeconds": "2"
-                        }
-                    },
-                    "plugin": "org.kde.plasma.digitalclock"
                 }
             ],
             "config": {
@@ -141,27 +122,8 @@ var layout = {
                     "plugin": "org.nico.corebar"
                 },
                 {
-                    "config": {},
+                    "config": {"/General": {"hiddenItems": "org.kde.kdeconnect,org.kde.kscreen,org.kde.plasma.bluetooth,org.kde.plasma.cameraindicator,org.kde.plasma.clipboard,org.kde.plasma.devicenotifier,org.kde.plasma.manage-inputmethod,org.kde.plasma.mediacontroller,org.kde.plasma.notifications,org.kde.plasma.keyboardindicator,org.kde.plasma.weather,org.kde.plasma.battery,org.kde.plasma.brightness,org.kde.plasma.dwellclicker,org.kde.plasma.keyboardlayout,org.kde.plasma.networkmanagement,org.kde.plasma.volume"}},
                     "plugin": "org.kde.plasma.systemtray"
-                },
-                {
-                    "config": {
-                        "/": {
-                            "popupHeight": "451",
-                            "popupWidth": "560"
-                        },
-                        "/Appearance": {
-                            "autoFontAndSize": "false",
-                            "customDateFormat": "dd.MM.yy",
-                            "dateDisplayFormat": "1",
-                            "dateFormat": "custom",
-                            "fontFamily": "JetBrainsMono Nerd Font Mono",
-                            "fontSize": "10",
-                            "fontWeight": "400",
-                            "showSeconds": "2"
-                        }
-                    },
-                    "plugin": "org.kde.plasma.digitalclock"
                 }
             ],
             "config": {

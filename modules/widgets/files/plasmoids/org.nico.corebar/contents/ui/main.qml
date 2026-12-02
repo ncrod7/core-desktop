@@ -90,6 +90,41 @@ PlasmoidItem {
         run(cmd)
     }
 
+    // Menú de una ventana: foto de su estado al abrirlo; el índice persistente aguanta que otras se cierren.
+    property var menuTask: null
+    property Item menuAnchor: null
+    function openMenu(anchor, i, m) {
+        menuAnchor = anchor
+        menuTask = { at: tasks.makePersistentModelIndex(i), app: m.AppName || m.display || "", title: m.display || "",
+            minimized: m.IsMinimized === true, maximized: m.IsMaximized === true, above: m.IsKeepAbove === true,
+            full: m.IsFullScreen === true, closable: m.IsClosable !== false, minimizable: m.IsMinimizable !== false,
+            maximizable: m.IsMaximizable !== false, newInstance: m.CanLaunchNewInstance === true,
+            allDesktops: m.IsOnAllVirtualDesktops === true }
+    }
+    function menuItems(t) {
+        if (!t)
+            return []
+        const items = [
+            { text: t.minimized ? "Restaurar" : "Minimizar", on: t.minimizable, run: () => tasks.requestToggleMinimized(t.at) },
+            { text: t.maximized ? "Desmaximizar" : "Maximizar", on: t.maximizable, run: () => tasks.requestToggleMaximized(t.at) },
+            { text: "Pantalla completa", checked: t.full, run: () => tasks.requestToggleFullScreen(t.at) },
+            { text: "Mantener encima", checked: t.above, run: () => tasks.requestToggleKeepAbove(t.at) },
+            { text: "Mover", run: () => tasks.requestMove(t.at) },
+            { text: "Redimensionar", run: () => tasks.requestResize(t.at) },
+            { sep: true }]
+        desktops.desktopIds.forEach((id, i) => {
+            if (id !== desktops.currentDesktop)
+                items.push({ text: "Enviar al escritorio " + pad(i + 1), run: () => tasks.requestVirtualDesktops(t.at, [id]) })
+        })
+        items.push({ text: "En todos los escritorios", checked: t.allDesktops,
+            run: () => tasks.requestVirtualDesktops(t.at, t.allDesktops ? [desktops.currentDesktop] : []) })
+        items.push({ sep: true })
+        if (t.newInstance)
+            items.push({ text: "Abrir otra ventana", run: () => tasks.requestNewInstance(t.at) })
+        items.push({ text: "Cerrar", on: t.closable, danger: true, run: () => tasks.requestClose(t.at) })
+        return items
+    }
+
     Connections {
         target: Plasmoid
         function onActivated() { root.launcherOpen = !root.launcherOpen }
@@ -175,8 +210,12 @@ PlasmoidItem {
         property bool active: false
         property bool muted: false
         property bool alert: false
+        // Celda de ventana: lleva raya inferior mientras no esté minimizada.
+        property bool window: false
+        property string tip
         signal clicked()
         signal middleClicked()
+        signal rightClicked()
         implicitWidth: cellLabel.implicitWidth + 18
         implicitHeight: 20
         color: active ? root.accent : "transparent"
@@ -185,8 +224,15 @@ PlasmoidItem {
         Label {
             id: cellLabel
             anchors.centerIn: parent
-            width: Math.min(implicitWidth, cell.width - 12)
+            width: Math.min(implicitWidth, cell.width - 18)
             color: cell.active ? root.bg : (cell.muted ? root.dim : root.ink)
+        }
+        // Raya inferior: la ventana minimizada la pierde.
+        Rectangle {
+            visible: cell.window && !cell.active && !cell.muted
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 1 }
+            height: 2
+            color: root.shade(0.39)
         }
         SequentialAnimation on opacity {
             running: cell.alert
@@ -195,13 +241,51 @@ PlasmoidItem {
             NumberAnimation { to: 1; duration: 500 }
             onStopped: cell.opacity = 1
         }
+        PlasmaCore.ToolTipArea {
+            anchors.fill: parent
+            active: cell.tip !== "" && root.menuTask === null
+            mainText: cell.tip
+            MouseArea {
+                id: cellMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
+                cursorShape: Qt.PointingHandCursor
+                onClicked: mouse => mouse.button === Qt.MiddleButton ? cell.middleClicked()
+                    : mouse.button === Qt.RightButton ? cell.rightClicked() : cell.clicked()
+            }
+        }
+    }
+
+    // Porcentaje con una línea de carga debajo; al pulsar abre el monitor del sistema.
+    component Meter: Item {
+        id: meter
+        property string name
+        property real value
+        implicitWidth: meterLabel.implicitWidth
+        implicitHeight: 20
+        Label {
+            id: meterLabel
+            y: 1
+            text: meter.name + " " + root.pad(Math.round(meter.value * 100)) + "%"
+            color: meterMouse.containsMouse ? root.ink : root.shade(0.67)
+        }
+        Rectangle {
+            anchors.bottom: parent.bottom
+            width: parent.width; height: 2
+            color: root.shade(0.18)
+            Rectangle {
+                width: parent.width * Math.max(0, Math.min(1, meter.value))
+                height: parent.height
+                color: root.level(meter.value)
+            }
+        }
         MouseArea {
-            id: cellMouse
+            id: meterMouse
             anchors.fill: parent
             hoverEnabled: true
-            acceptedButtons: Qt.LeftButton | Qt.MiddleButton
             cursorShape: Qt.PointingHandCursor
-            onClicked: mouse => mouse.button === Qt.MiddleButton ? cell.middleClicked() : cell.clicked()
+            onClicked: root.run("kioclient exec /usr/share/applications/org.kde.plasma-systemmonitor.desktop")
         }
     }
 
@@ -269,8 +353,12 @@ PlasmoidItem {
                 required property var model
                 required property int index
                 readonly property string name: model.AppName || model.display || ""
-                width: Math.min(implicitWidth, 220)
-                text: root.pad(index + 1) + " " + name
+                id: task
+                width: Math.min(implicitWidth, 200)
+                window: true
+                text: name.replace(/ (Web )?Browser$/, "")
+                tip: model.display && model.display !== name ? model.display + "\n" + name : name
+                onRightClicked: root.openMenu(task, tasks.makeModelIndex(index), model)
                 active: model.IsActive === true
                 muted: model.IsMinimized === true
                 alert: model.IsDemandingAttention === true
@@ -279,12 +367,96 @@ PlasmoidItem {
             }
         }
 
-        Label {
-            text: "Cpu " + root.pad(Math.round(root.cpu * 100)) + "%   Ram " + root.pad(Math.round(root.mem * 100)) + "%"
-            color: root.colorful ? root.level(Math.max(root.cpu, root.mem)) : root.dim
-        }
+        Meter { name: "Cpu"; value: root.cpu }
+        Meter { name: "Ram"; value: root.mem }
 
         Sep {}
+
+        Status { theme: root }
+
+        Sep {}
+
+        // ---------- menú de ventana (clic derecho) ----------
+        PlasmaCore.Dialog {
+            visualParent: root.menuAnchor
+            location: Plasmoid.location
+            type: PlasmaCore.Dialog.PopupMenu
+            flags: Qt.WindowStaysOnTopHint
+            hideOnWindowDeactivate: true
+            visible: root.menuTask !== null
+            onVisibleChanged: visible ? requestActivate() : root.menuTask = null
+
+            mainItem: Rectangle {
+                width: 280
+                height: menuColumn.implicitHeight + 12
+                color: root.bg
+                border.color: root.shade(0.6)
+                border.width: 1
+                focus: true
+                Keys.onEscapePressed: root.menuTask = null
+
+                Column {
+                    id: menuColumn
+                    x: 6; y: 6
+                    width: parent.width - 12
+                    Column {
+                        width: parent.width
+                        leftPadding: 8; topPadding: 4; bottomPadding: 8
+                        spacing: 3
+                        Label { width: parent.width - 16; text: root.menuTask ? root.menuTask.app : "" }
+                        Label {
+                            width: parent.width - 16
+                            text: root.menuTask ? root.menuTask.title : ""
+                            color: root.dim
+                            font.pixelSize: 10
+                            font.capitalization: Font.MixedCase
+                            font.letterSpacing: 0
+                        }
+                    }
+                    Rectangle { width: parent.width; height: 1; color: root.rule }
+                    Repeater {
+                        model: root.menuItems(root.menuTask)
+                        delegate: Item {
+                            id: entry
+                            required property var modelData
+                            readonly property bool usable: modelData.on !== false
+                            readonly property bool hot: usable && !modelData.sep && entryMouse.containsMouse
+                            width: menuColumn.width
+                            height: modelData.sep ? 9 : 26
+                            Rectangle { visible: entry.modelData.sep === true; anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: 1; color: root.rule }
+                            Rectangle {
+                                anchors.fill: parent
+                                anchors.topMargin: 1; anchors.bottomMargin: 1
+                                visible: entry.hot
+                                color: entry.modelData.danger ? root.alert : root.accent
+                            }
+                            Label {
+                                visible: !entry.modelData.sep
+                                anchors.verticalCenter: parent.verticalCenter
+                                x: 8
+                                text: entry.modelData.text || ""
+                                color: entry.hot ? root.bg : !entry.usable ? root.dim : entry.modelData.danger ? root.alert : root.ink
+                            }
+                            Label {
+                                anchors.verticalCenter: parent.verticalCenter
+                                anchors.right: parent.right
+                                anchors.rightMargin: 8
+                                text: entry.modelData.checked ? "●" : ""
+                                color: entry.hot ? root.bg : root.accent
+                            }
+                            MouseArea {
+                                id: entryMouse
+                                anchors.fill: parent
+                                enabled: entry.usable && !entry.modelData.sep
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: { entry.modelData.run(); root.menuTask = null }
+                            }
+                        }
+                    }
+                }
+            }
+        }
 
         // ---------- launcher ----------
         PlasmaCore.Dialog {

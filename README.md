@@ -10,7 +10,7 @@ Escritorio KDE Plasma 6 monocromo, estilo HUD, empaquetado como tema modular: ca
 
 ![Core HUD](docs/hud.png)
 
-**Core Bar** (panel inferior): menú de aplicaciones propio, escritorios virtuales, ventanas abiertas, CPU, RAM, bandeja del sistema y reloj.
+**Core Bar** (panel inferior): menú de aplicaciones propio, escritorios virtuales, ventanas abiertas (el título completo al pasar el ratón; clic derecho abre su menú: minimizar, maximizar, pantalla completa, mantener encima, mover, enviar a otro escritorio, cerrar…), medidores de CPU y RAM (al pulsarlos abren el monitor del sistema), volumen, red, Bluetooth (con «Añadir dispositivo») batería, portapapeles (texto e imágenes) y discos y dispositivos (montar, abrir, expulsar) con iconos de contorno en píxeles y desplegables propios, reloj en Doto con calendario y, en una flecha, el resto de la bandeja de Plasma.
 
 ## Requisitos
 
