@@ -3,6 +3,7 @@ import QtQuick.Controls as QQC2
 import QtQuick.Dialogs
 import QtQuick.Layouts
 import org.kde.plasma.plasma5support as P5
+import "../ui"
 
 // Misma estética que Core Dashboard: negro, mono en mayúsculas, chips grises y reglas finas.
 QQC2.ApplicationWindow {
@@ -13,11 +14,11 @@ QQC2.ApplicationWindow {
     visible: true
     color: "#000000"
 
-    readonly property string mono: "JetBrainsMono Nerd Font Mono"
-    readonly property color ink: "#e6e6e6"
-    readonly property color dim: "#707070"
-    readonly property color rule: "#3c3c3c"
-    readonly property color chip: "#bdbdbd"
+    readonly property string mono: Theme.mono
+    readonly property color ink: Theme.ink
+    readonly property color dim: Theme.dim
+    readonly property color rule: Theme.rule
+    readonly property color chip: Theme.chip
 
     readonly property string ctl: Qt.resolvedUrl("../core-ctl").toString().replace("file://", "")
     property var modules: []
@@ -90,76 +91,6 @@ QQC2.ApplicationWindow {
     }
 
     Component.onCompleted: reload()
-
-    // ---------- components ----------
-    component Label: Text {
-        color: root.ink
-        font.family: root.mono
-        font.pixelSize: 12
-        font.letterSpacing: 1
-        font.capitalization: Font.AllUppercase
-        elide: Text.ElideRight
-    }
-
-    component Tag: Label {
-        color: root.dim
-        font.pixelSize: 11
-    }
-
-    component Rule: Rectangle {
-        Layout.fillWidth: true
-        implicitHeight: 1
-        color: root.rule
-    }
-
-    component Chip: Rectangle {
-        id: chipItem
-        property alias text: chipLabel.text
-        property bool active: false
-        signal clicked()
-        implicitWidth: chipLabel.implicitWidth + 16
-        implicitHeight: 20
-        opacity: enabled ? 1 : 0.4
-        color: chipMouse.containsMouse || active ? "#ffffff" : root.chip
-        Label {
-            id: chipLabel
-            anchors.centerIn: parent
-            color: "#000000"
-            font.pixelSize: 10
-        }
-        MouseArea {
-            id: chipMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: chipItem.clicked()
-        }
-    }
-
-    component Field: Rectangle {
-        id: fieldItem
-        property alias text: fieldInput.text
-        signal accepted()
-        implicitHeight: 26
-        implicitWidth: 280
-        color: "transparent"
-        border.color: fieldInput.activeFocus ? root.ink : root.dim
-        border.width: 1
-        TextInput {
-            id: fieldInput
-            anchors.fill: parent
-            anchors.leftMargin: 8
-            anchors.rightMargin: 8
-            verticalAlignment: TextInput.AlignVCenter
-            color: root.ink
-            selectionColor: root.ink
-            selectedTextColor: "#000000"
-            font.family: root.mono
-            font.pixelSize: 12
-            clip: true
-            onAccepted: fieldItem.accepted()
-        }
-    }
 
     // Barra como las del Dashboard, arrastrable, con el valor redondeado al paso.
     component Slider: RowLayout {

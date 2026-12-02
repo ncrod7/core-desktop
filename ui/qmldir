@@ -1,0 +1,6 @@
+singleton Theme 1.0 Theme.qml
+Label 1.0 Label.qml
+Tag 1.0 Tag.qml
+Rule 1.0 Rule.qml
+Chip 1.0 Chip.qml
+Field 1.0 Field.qml

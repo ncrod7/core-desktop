@@ -19,10 +19,12 @@ git clone https://github.com/ncrod7/core-desktop.git ~/.local/share/core-desktop
 ~/.local/share/core-desktop/install.sh
 ```
 
-El instalador pregunta qué módulos quieres, si quieres un color de acento y de qué ciudad quieres el tiempo. Si usas Obsidian, añade tu bóveda al Dashboard. Las dependencias se instalan con `paru` o `yay`; si no tienes ninguno y hacen falta paquetes de AUR, instala `yay`. No borres la carpeta clonada: los ajustes la usan.
+El instalador abre una ventana con la misma estética que Core Settings: eliges los módulos, el color de acento, la ciudad del tiempo y la bóveda de Obsidian (detecta la tuya). Después instala los paquetes en la terminal, donde pacman puede pedir tu contraseña; si lo lanzas desde el menú, se abre en Konsole. Las dependencias se instalan con `paru` o `yay`; si no tienes ninguno y hacen falta paquetes de AUR, instala `yay`. No borres la carpeta clonada: los ajustes la usan.
 
 - `./install.sh --all`: instala todo sin preguntar.
-- `./install.sh --tty`: hace las preguntas en la terminal en vez de en ventanas.
+- `./install.sh --tty`: hace las preguntas en la terminal en vez de en una ventana.
+
+Si la ventana no puede abrirse, usa ventanas de `kdialog` o la terminal.
 
 ## Módulos
 
