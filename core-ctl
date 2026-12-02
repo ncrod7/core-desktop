@@ -90,6 +90,8 @@ Uso: core-ctl <orden> [módulo…]
   enable <m…>          instala dependencias y aplica el módulo
   disable <m…>         quita el módulo y restaura tu configuración anterior
   apply                vuelve a aplicar los módulos activos
+  update [--yes]       descarga la última versión y reaplica solo los módulos que cambiaron
+                       (--yes: también widgets, que sustituye tus paneles por los del tema)
   capture [m…]         guarda tu escritorio actual en el tema (todos si no se indica)
   settings <m>         ajustes del módulo: nombre, tipo, etiqueta y valor
   set <m> <ajuste> <v> cambia un ajuste del módulo
@@ -117,6 +119,31 @@ apply)
     for m in "${ORDER[@]}"; do [[ $(get "$m") == on ]] && (load "$m"; log "aplicando $m"; apply); done
     a=$(get accent); [[ -n $a ]] && plasma-apply-colorscheme -a "$a" >/dev/null
     true ;;
+update)
+    [[ -d $ROOT/.git ]] || die "$ROOT no es un clon de git"
+    old=$(git -C "$ROOT" rev-parse HEAD)
+    git -C "$ROOT" pull --ff-only -q || die "no se pudo actualizar (sin red, o hay cambios locales en $ROOT)"
+    # El script pudo cambiar con el pull: se sigue con la versión nueva.
+    exec "$ROOT/core-ctl" update-apply "$old" "$@" ;;
+update-apply)
+    old=$1; shift
+    new=$(git -C "$ROOT" rev-parse HEAD)
+    [[ $old != "$new" ]] || { log "ya tienes la última versión"; exit 0; }
+    git -C "$ROOT" log --format='· %s' "$old..$new"
+    changed=$(git -C "$ROOT" diff --name-only "$old" "$new" | sed -n 's|^modules/\([^/]*\)/.*|\1|p' | sort -u)
+    for m in "${ORDER[@]}"; do
+        if ! git -C "$ROOT" cat-file -e "$old:modules/$m/module.sh" 2>/dev/null; then log "módulo nuevo: core-ctl enable $m"; continue; fi
+        [[ $(get "$m") == on ]] && grep -qx "$m" <<<"$changed" || continue
+        if [[ $m == widgets && ${1:-} != --yes ]]; then
+            [[ -t 0 ]] && read -rp "widgets cambió: reaplicarlo sustituye tus paneles por los del tema. ¿Continuar? [s/N] " a && [[ ${a,,} == s* ]] ||
+                { log "widgets omitido (core-ctl update --yes o core-ctl apply lo aplica)"; continue; }
+        fi
+        (load "$m"; log "aplicando $m"; apply) || log "falló $m"
+    done
+    a=$(get accent); [[ -z $a ]] || plasma-apply-colorscheme -a "$a" >/dev/null || true
+    f=~/.local/share/applications/core-settings.desktop
+    if [[ -f $f ]]; then sed "s|@ROOT@|$ROOT|g" "$ROOT/settings/core-settings.desktop" >"$f"; fi
+    log "actualizado" ;;
 capture)
     (($#)) || set -- "${ORDER[@]}"
     for m in "$@"; do (load "$m"; log "capturando $m"; mkdir -p "$D"; capture); done ;;

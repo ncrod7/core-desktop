@@ -59,8 +59,18 @@ core-ctl city Sevilla         # ciudad del tiempo (Dashboard y HUD)
 core-ctl vault ~/Notas        # bóveda de Obsidian del Dashboard
 core-ctl settings lockscreen  # ajustes de un módulo y su valor
 core-ctl set lockscreen gridColor '#15c3a7'
+core-ctl update               # actualiza el tema
 core-ctl capture              # copia tu escritorio actual al tema
 ```
+
+## Actualizar
+
+```bash
+core-ctl update               # descarga la última versión y reaplica solo los módulos que cambiaron
+core-ctl update --yes         # igual, y también widgets sin preguntar
+```
+
+Mantiene tus ajustes (acento, ciudad, bóveda, paneles visibles). `widgets` pregunta antes de reaplicarse porque sustituye tus paneles por los del tema. Si la versión nueva trae un módulo que no tenías, avisa con la orden para activarlo. Necesita que la carpeta clonada no tenga cambios locales.
 
 ## Desinstalar
 
