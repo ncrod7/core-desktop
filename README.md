@@ -26,6 +26,8 @@ El instalador abre una ventana con la misma estética que Core Settings: eliges 
 
 Si la ventana no puede abrirse, usa ventanas de `kdialog` o la terminal.
 
+![Instalador de Core Desktop](docs/installer.png)
+
 ## Módulos
 
 | Módulo | Qué incluye |
@@ -49,6 +51,8 @@ Antes de aplicar un módulo se guarda una copia de lo que sustituye (en `~/.loca
 | `wallpaper` | Color, velocidad, brillo, glitch, líneas de barrido y curvatura |
 | `lockscreen` | Estilo del reloj (puntos, simple, apilado), tamaño, fecha, fuente y colores; rejilla (activar, colores, celda y velocidad) y color de fondo |
 | `terminal` | Tamaño de letra de Konsole |
+
+![Core Settings](docs/settings.png)
 
 Lo mismo desde la terminal:
 
