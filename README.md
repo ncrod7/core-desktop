@@ -59,7 +59,7 @@ Antes de aplicar un módulo se guarda una copia de lo que sustituye (en `~/.loca
 | Módulo | Ajustes |
 |---|---|
 | `look` | Color de acento, esquema de color (también lo siguen Core Bar, Core HUD, Core Dashboard y Core Settings), fuente del sistema, tamaño de letra y fuente monoespaciada |
-| `widgets` | Ciudad del tiempo, bóveda de Obsidian, qué paneles enseñan el Dashboard y el HUD (los visibles ocupan el hueco de los ocultos) y «Widgets en color» |
+| `widgets` | Modo (core, instrument, dots, glass) y fondo de glass, ciudad del tiempo, bóveda de Obsidian, qué paneles enseñan el Dashboard y el HUD (los visibles ocupan el hueco de los ocultos) y «Widgets en color» |
 | `wallpaper` | Color, velocidad, brillo, glitch, líneas de barrido y curvatura |
 | `lockscreen` | Estilo del reloj (puntos, simple, apilado), tamaño, fecha, fuente (desplegable con las instaladas; Doto, que instala `widgets`, da los cuadrados del reloj del HUD) y colores; rejilla (activar, colores, celda y velocidad) y color de fondo |
 | `terminal` | Tamaño de letra de Konsole |
@@ -90,6 +90,25 @@ core-ctl set lockscreen gridColor '#15c3a7'
 core-ctl update               # actualiza el tema
 core-ctl capture              # copia tu escritorio actual al tema
 ```
+
+## Modos
+
+Además del modo de siempre (`core`, el HUD) hay tres modos minimalistas. Cambian el Dashboard, el HUD, la barra, los paneles y el fondo; el esquema de color, el bloqueo y la terminal no se tocan. Se eligen en Core Settings → `widgets` → Modo, o:
+
+```bash
+core-ctl mode                 # modo actual
+core-ctl mode instrument      # core, instrument, dots o glass
+core-ctl mode glass ocean     # glass con otro fondo: aurora, dusk, ocean, moss, ember o mono
+```
+
+| Modo | Estética | Barra y fondo |
+|---|---|---|
+| `core` | HUD monocromo con todos los paneles, mascotas y mapa de la bóveda | Barra recta a todo lo ancho; fondo del módulo `wallpaper` o negro |
+| `instrument` | Aparato de laboratorio: retícula de puntos, marcas de corte, cifras en Doto, barras por segmentos y un solo acento | Barra sin bordes, con medidores; negro |
+| `dots` | Matriz de puntos: reloj Ndot centrado, anillos y medidores de puntos, un punto rojo de firma (el acento si activas «Widgets en color») | Barra flotante con celdas redondas; negro |
+| `glass` | Cristal esmerilado: tarjetas translúcidas que desenfocan el fondo que tienen detrás, letra Inter (o Noto Sans), buscador y enlaces en píldora, carátula del disco | Barra flotante; degradado de la galería |
+
+Los modos minimalistas no tienen animaciones en bucle: solo transiciones cortas cuando cambia un dato, y la vista `core` se destruye al salir de ella (sin sus temporizadores ni GIF). El desenfoque de `glass` se calcula una vez sobre el fondo, no en cada fotograma. Los fondos de `glass` son originales y se regeneran con `tools/walls.py` (necesita `python-numpy` y `python-pillow`). Ndot viene con `lockscreen`; sin él, `dots` usa Doto.
 
 ## Mascotas del HUD
 

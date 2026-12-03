@@ -41,6 +41,9 @@ PlasmoidItem {
     // Color según la carga (0-1): acento, aviso o alerta.
     function level(f) { return !colorful ? ink : f > 0.85 ? Kirigami.Theme.negativeTextColor : f > 0.6 ? Kirigami.Theme.neutralTextColor : accent }
     readonly property string mono: "JetBrainsMono Nerd Font Mono"
+    // Modo del tema: core e instrument son rectos y con medidores; dots y glass, redondos y sin ellos.
+    readonly property string mode: Plasmoid.configuration.mode
+    readonly property bool round: mode === "dots" || mode === "glass"
 
     property real cpu: 0
     property real mem: 0
@@ -199,6 +202,7 @@ PlasmoidItem {
     }
 
     component Sep: Rectangle {
+        visible: !root.round
         implicitWidth: 1
         Layout.preferredHeight: 14
         color: root.rule
@@ -218,8 +222,9 @@ PlasmoidItem {
         signal rightClicked()
         implicitWidth: cellLabel.implicitWidth + 18
         implicitHeight: 20
-        color: active ? root.accent : "transparent"
-        border.width: 1
+        radius: root.mode === "dots" ? height / 2 : root.mode === "glass" ? 6 : 0
+        color: active ? root.accent : root.mode === "glass" ? Qt.rgba(root.ink.r, root.ink.g, root.ink.b, cellMouse.containsMouse ? 0.14 : 0.06) : "transparent"
+        border.width: root.mode === "instrument" || root.mode === "glass" ? 0 : 1
         border.color: active ? root.accent : cellMouse.containsMouse ? root.ink : (alert ? root.ink : root.rule)
         Label {
             id: cellLabel
@@ -229,7 +234,7 @@ PlasmoidItem {
         }
         // Raya inferior: la ventana minimizada la pierde.
         Rectangle {
-            visible: cell.window && !cell.active && !cell.muted
+            visible: cell.window && !cell.active && !cell.muted && !root.round
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 1 }
             height: 2
             color: root.shade(0.39)
@@ -381,8 +386,8 @@ PlasmoidItem {
             }
         }
 
-        Meter { name: "Cpu"; value: root.cpu }
-        Meter { name: "Ram"; value: root.mem }
+        Meter { name: "Cpu"; value: root.cpu; visible: !root.round }
+        Meter { name: "Ram"; value: root.mem; visible: !root.round }
 
         Sep {}
 

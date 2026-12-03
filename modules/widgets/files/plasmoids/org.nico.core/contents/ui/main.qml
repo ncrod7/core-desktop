@@ -547,718 +547,732 @@ PlasmoidItem {
     }
 
     // ---------- layout ----------
-    fullRepresentation: Rectangle {
-        id: frame
-        // El contenido se maqueta a este tamaño y se escala para caber en el widget,
-        // así se ve igual con cualquier resolución o escalado de pantalla.
-        readonly property size design: Qt.size(1920, 1024)
-        readonly property real fit: Math.min(width / design.width, height / design.height)
-        Layout.preferredWidth: design.width
-        Layout.preferredHeight: design.height
-        // «Sin bordes»: ni marco ni fondo propio, el contenido queda sobre el fondo de pantalla.
-        color: Plasmoid.configuration.borderless ? "transparent" : root.bg
-        radius: 16
-        border.color: root.shade(0.6)
-        border.width: Plasmoid.configuration.borderless ? 0 : 1
-        clip: true
+    // «core» es la vista de siempre; los otros modos pintan Zen.qml y la vista core se destruye (sin timers ni GIF).
+    readonly property string mode: ["instrument", "dots", "glass"].indexOf(cfg.mode) < 0 ? "core" : cfg.mode
+    fullRepresentation: Loader {
+        Layout.preferredWidth: 1920
+        Layout.preferredHeight: 1024
+        sourceComponent: root.mode === "core" ? coreView : zenView
+    }
+    Component {
+        id: zenView
+        Zen { r: root; mode: root.mode }
+    }
+    Component {
+        id: coreView
+        Rectangle {
+            id: frame
+            // El contenido se maqueta a este tamaño y se escala para caber en el widget,
+            // así se ve igual con cualquier resolución o escalado de pantalla.
+            readonly property size design: Qt.size(1920, 1024)
+            readonly property real fit: Math.min(width / design.width, height / design.height)
+            Layout.preferredWidth: design.width
+            Layout.preferredHeight: design.height
+            // «Sin bordes»: ni marco ni fondo propio, el contenido queda sobre el fondo de pantalla.
+            color: Plasmoid.configuration.borderless ? "transparent" : root.bg
+            radius: 16
+            border.color: root.shade(0.6)
+            border.width: Plasmoid.configuration.borderless ? 0 : 1
+            clip: true
 
-        RowLayout {
-            id: content
-            width: frame.design.width - 80
-            height: frame.design.height - 80
-            transformOrigin: Item.TopLeft
-            scale: frame.fit
-            x: (frame.width - frame.design.width * frame.fit) / 2 + 40 * frame.fit
-            y: (frame.height - frame.design.height * frame.fit) / 2 + 40 * frame.fit
-            spacing: 56
-            opacity: 0
-            Component.onCompleted: opacity = 1
-            Behavior on opacity { NumberAnimation { duration: 900; easing.type: Easing.OutCubic } }
+            RowLayout {
+                id: content
+                width: frame.design.width - 80
+                height: frame.design.height - 80
+                transformOrigin: Item.TopLeft
+                scale: frame.fit
+                x: (frame.width - frame.design.width * frame.fit) / 2 + 40 * frame.fit
+                y: (frame.height - frame.design.height * frame.fit) / 2 + 40 * frame.fit
+                spacing: 56
+                opacity: 0
+                Component.onCompleted: opacity = 1
+                Behavior on opacity { NumberAnimation { duration: 900; easing.type: Easing.OutCubic } }
 
-            // ===== IZQUIERDA =====
-            ColumnLayout {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                Layout.preferredWidth: 1
-                spacing: 12
-
-                Pixel { text: Qt.formatDate(root.now, "dd. MM. yy"); font.pixelSize: 90; font.letterSpacing: 2 }
-                Bar { label: "Día"; value: root.dayProgress }
-                Bar { label: "Mes"; value: root.monthProgress }
-                Bar { label: "Año"; value: root.yearProgress }
-                Label {
-                    text: "Semana " + root.isoWeek + "  ·  día " + (root.dayOfYear + 1) + "/" + root.daysInYear
-                          + "  ·  quedan " + (root.daysInYear - root.dayOfYear - 1) + " días"
-                    color: root.dim
-                    font.pixelSize: 11
-                    Layout.topMargin: 4
-                }
-
-                Field {
-                    id: search
+                // ===== IZQUIERDA =====
+                ColumnLayout {
                     Layout.fillWidth: true
-                    Layout.topMargin: 22
-                    implicitHeight: 42
-                    prefix: "›"
-                    placeholder: "Busca en la web o escribe una URL y pulsa enter"
-                    onAccepted: {
-                        root.openTarget(input.text)
-                        input.text = ""
+                    Layout.fillHeight: true
+                    Layout.preferredWidth: 1
+                    spacing: 12
+
+                    Pixel { text: Qt.formatDate(root.now, "dd. MM. yy"); font.pixelSize: 90; font.letterSpacing: 2 }
+                    Bar { label: "Día"; value: root.dayProgress }
+                    Bar { label: "Mes"; value: root.monthProgress }
+                    Bar { label: "Año"; value: root.yearProgress }
+                    Label {
+                        text: "Semana " + root.isoWeek + "  ·  día " + (root.dayOfYear + 1) + "/" + root.daysInYear
+                              + "  ·  quedan " + (root.daysInYear - root.dayOfYear - 1) + " días"
+                        color: root.dim
+                        font.pixelSize: 11
+                        Layout.topMargin: 4
                     }
-                }
 
-                // NOTE · TODO
-                RowLayout {
-                    visible: root.cfg.showNotes
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 170
-                    Layout.maximumHeight: root.cfg.showFiles ? 170 : Infinity
-                    Layout.fillHeight: !root.cfg.showFiles
-                    Layout.topMargin: 22
-                    spacing: 32
-
-                    ColumnLayout {
+                    Field {
+                        id: search
                         Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        Layout.preferredWidth: 1
-                        spacing: 12
-                        Head {
-                            num: "01"; title: "Note"
-                            Label { text: noteArea.text.split(/\s+/).filter(w => w).length + " pal."; color: root.dim; font.pixelSize: 10 }
+                        Layout.topMargin: 22
+                        implicitHeight: 42
+                        prefix: "›"
+                        placeholder: "Busca en la web o escribe una URL y pulsa enter"
+                        onAccepted: {
+                            root.openTarget(input.text)
+                            input.text = ""
                         }
-                        QQC2.ScrollView {
+                    }
+
+                    // NOTE · TODO
+                    RowLayout {
+                        visible: root.cfg.showNotes
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 170
+                        Layout.maximumHeight: root.cfg.showFiles ? 170 : Infinity
+                        Layout.fillHeight: !root.cfg.showFiles
+                        Layout.topMargin: 22
+                        spacing: 32
+
+                        ColumnLayout {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
-                            QQC2.TextArea {
-                                id: noteArea
-                                text: root.cfg.note
-                                color: root.ink
-                                font.family: root.mono
-                                font.pixelSize: 12
-                                wrapMode: TextEdit.Wrap
-                                selectionColor: root.ink
-                                selectedTextColor: root.bg
-                                background: null
-                                padding: 0
-                                onTextChanged: saveNote.restart()
+                            Layout.preferredWidth: 1
+                            spacing: 12
+                            Head {
+                                num: "01"; title: "Note"
+                                Label { text: noteArea.text.split(/\s+/).filter(w => w).length + " pal."; color: root.dim; font.pixelSize: 10 }
+                            }
+                            QQC2.ScrollView {
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                QQC2.TextArea {
+                                    id: noteArea
+                                    text: root.cfg.note
+                                    color: root.ink
+                                    font.family: root.mono
+                                    font.pixelSize: 12
+                                    wrapMode: TextEdit.Wrap
+                                    selectionColor: root.ink
+                                    selectedTextColor: root.bg
+                                    background: null
+                                    padding: 0
+                                    onTextChanged: saveNote.restart()
+                                    Label {
+                                        text: "Escribe una nota. Se guarda sola."
+                                        color: root.dim
+                                        font.pixelSize: 11
+                                        visible: noteArea.text.trim().length === 0 && !noteArea.activeFocus
+                                    }
+                                    Timer {
+                                        id: saveNote
+                                        interval: 800
+                                        onTriggered: if (root.cfg.note !== noteArea.text) root.cfg.note = noteArea.text
+                                    }
+                                }
+                            }
+                        }
+
+                        ColumnLayout {
+                            id: todoBox
+                            readonly property var todos: root.parsePairs(root.cfg.todos)
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            Layout.preferredWidth: 1
+                            spacing: 12
+                            Head {
+                                num: "02"; title: "Todo"
                                 Label {
-                                    text: "Escribe una nota. Se guarda sola."
+                                    text: todoBox.todos.filter(t => t.a === "1").length + "/" + todoBox.todos.length
+                                    color: root.dim
+                                    font.pixelSize: 10
+                                }
+                            }
+                            Field {
+                                id: todoField
+                                Layout.fillWidth: true
+                                implicitHeight: 28
+                                prefix: "+"
+                                placeholder: "Nueva tarea y enter"
+                                onAccepted: { root.addTodo(input.text); input.text = "" }
+                            }
+                            ListView {
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                clip: true
+                                spacing: 4
+                                model: todoBox.todos
+                                QQC2.ScrollBar.vertical: Scroll {}
+                                delegate: Item {
+                                    id: todoRow
+                                    required property var modelData
+                                    required property int index
+                                    readonly property bool done: modelData.a === "1"
+                                    width: ListView.view.width
+                                    height: 22
+                                    HoverHandler { id: todoHover }
+                                    RowLayout {
+                                        anchors.fill: parent
+                                        anchors.rightMargin: 8
+                                        spacing: 10
+                                        Rectangle {
+                                            implicitWidth: 10
+                                            implicitHeight: 10
+                                            color: todoRow.done ? root.accent : "transparent"
+                                            border.color: todoRow.done ? root.accent : root.dim
+                                            border.width: 1
+                                        }
+                                        Text {
+                                            Layout.fillWidth: true
+                                            text: todoRow.modelData.b
+                                            color: todoRow.done ? root.dim : root.ink
+                                            font.family: root.mono
+                                            font.pixelSize: 12
+                                            font.strikeout: todoRow.done
+                                            elide: Text.ElideRight
+                                        }
+                                    }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        anchors.rightMargin: 28
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: root.toggleTodo(todoRow.index)
+                                    }
+                                    Text {
+                                        anchors.right: parent.right
+                                        anchors.rightMargin: 8
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        visible: todoHover.hovered
+                                        text: "×"
+                                        color: delMouse.containsMouse ? root.alert : root.dim
+                                        font.family: root.mono
+                                        font.pixelSize: 15
+                                        MouseArea {
+                                            id: delMouse
+                                            anchors.fill: parent
+                                            anchors.margins: -6
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: root.removeAt("todos", todoRow.index)
+                                        }
+                                    }
+                                }
+                                Label {
+                                    visible: todoBox.todos.length === 0
+                                    text: "Sin tareas"
                                     color: root.dim
                                     font.pixelSize: 11
-                                    visible: noteArea.text.trim().length === 0 && !noteArea.activeFocus
-                                }
-                                Timer {
-                                    id: saveNote
-                                    interval: 800
-                                    onTriggered: if (root.cfg.note !== noteArea.text) root.cfg.note = noteArea.text
                                 }
                             }
                         }
                     }
 
+                    Item { Layout.fillHeight: true; visible: !root.cfg.showFiles && !root.cfg.showNotes }
+
+                    // FILES
                     ColumnLayout {
-                        id: todoBox
-                        readonly property var todos: root.parsePairs(root.cfg.todos)
+                        visible: root.cfg.showFiles
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        Layout.preferredWidth: 1
-                        spacing: 12
+                        Layout.topMargin: 10
+                        spacing: 10
                         Head {
-                            num: "02"; title: "Todo"
+                            num: "03"; title: "Files"
                             Label {
-                                text: todoBox.todos.filter(t => t.a === "1").length + "/" + todoBox.todos.length
+                                text: root.fileQuery.length >= 2 ? root.fileResults.length + " resultados" : folderModel.count + " elementos"
                                 color: root.dim
                                 font.pixelSize: 10
                             }
                         }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+                            Chip { text: "Home"; onClicked: { root.filesFolder = root.homeUrl; fileSearch.input.text = "" } }
+                            Chip {
+                                text: " Up"
+                                onClicked: {
+                                    if (root.localPath(root.filesFolder) !== "/") {
+                                        root.filesFolder = folderModel.parentFolder
+                                        fileSearch.input.text = ""
+                                    }
+                                }
+                            }
+                            Label {
+                                Layout.fillWidth: true
+                                Layout.leftMargin: 6
+                                text: root.prettyPath(root.filesFolder)
+                                font.capitalization: Font.MixedCase
+                                elide: Text.ElideLeft
+                            }
+                            Chip { text: "Dolphin"; onClicked: Qt.openUrlExternally(root.filesFolder) }
+                        }
                         Field {
-                            id: todoField
+                            id: fileSearch
                             Layout.fillWidth: true
                             implicitHeight: 28
-                            prefix: "+"
-                            placeholder: "Nueva tarea y enter"
-                            onAccepted: { root.addTodo(input.text); input.text = "" }
+                            prefix: ""
+                            placeholder: "Buscar en esta carpeta y subcarpetas..."
+                            onAccepted: {
+                                if (root.fileResults.length > 0)
+                                    root.openEntry(root.fileResults[0].path, root.fileResults[0].isDir)
+                            }
+                            Timer {
+                                id: findDebounce
+                                interval: 250
+                                onTriggered: root.searchFiles(fileSearch.input.text)
+                            }
+                            Connections {
+                                target: fileSearch.input
+                                function onTextChanged() { findDebounce.restart() }
+                            }
                         }
                         ListView {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             clip: true
-                            spacing: 4
-                            model: todoBox.todos
+                            visible: root.fileQuery.length < 2
+                            model: folderModel
                             QQC2.ScrollBar.vertical: Scroll {}
-                            delegate: Item {
-                                id: todoRow
+                            delegate: FileRow {
+                                required property string fileName
+                                required property string filePath
+                                required property bool fileIsDir
+                                required property var fileSize
+                                required property date fileModified
+                                name: fileName
+                                isDir: fileIsDir
+                                meta: (fileIsDir ? "dir" : root.human(fileSize)) + "   " + Qt.formatDate(fileModified, "dd.MM.yy")
+                                onActivated: root.openEntry(filePath, fileIsDir)
+                            }
+                        }
+                        ListView {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            clip: true
+                            visible: root.fileQuery.length >= 2
+                            model: root.fileResults
+                            QQC2.ScrollBar.vertical: Scroll {}
+                            delegate: FileRow {
                                 required property var modelData
-                                required property int index
-                                readonly property bool done: modelData.a === "1"
-                                width: ListView.view.width
-                                height: 22
-                                HoverHandler { id: todoHover }
-                                RowLayout {
-                                    anchors.fill: parent
-                                    anchors.rightMargin: 8
-                                    spacing: 10
-                                    Rectangle {
-                                        implicitWidth: 10
-                                        implicitHeight: 10
-                                        color: todoRow.done ? root.accent : "transparent"
-                                        border.color: todoRow.done ? root.accent : root.dim
-                                        border.width: 1
-                                    }
-                                    Text {
-                                        Layout.fillWidth: true
-                                        text: todoRow.modelData.b
-                                        color: todoRow.done ? root.dim : root.ink
-                                        font.family: root.mono
-                                        font.pixelSize: 12
-                                        font.strikeout: todoRow.done
-                                        elide: Text.ElideRight
-                                    }
-                                }
-                                MouseArea {
-                                    anchors.fill: parent
-                                    anchors.rightMargin: 28
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: root.toggleTodo(todoRow.index)
-                                }
-                                Text {
-                                    anchors.right: parent.right
-                                    anchors.rightMargin: 8
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    visible: todoHover.hovered
-                                    text: "×"
-                                    color: delMouse.containsMouse ? root.alert : root.dim
-                                    font.family: root.mono
-                                    font.pixelSize: 15
-                                    MouseArea {
-                                        id: delMouse
-                                        anchors.fill: parent
-                                        anchors.margins: -6
-                                        hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: root.removeAt("todos", todoRow.index)
-                                    }
-                                }
-                            }
-                            Label {
-                                visible: todoBox.todos.length === 0
-                                text: "Sin tareas"
-                                color: root.dim
-                                font.pixelSize: 11
+                                name: modelData.name
+                                isDir: modelData.isDir
+                                meta: modelData.dir
+                                onActivated: root.openEntry(modelData.path, modelData.isDir)
                             }
                         }
                     }
-                }
 
-                Item { Layout.fillHeight: true; visible: !root.cfg.showFiles && !root.cfg.showNotes }
-
-                // FILES
-                ColumnLayout {
-                    visible: root.cfg.showFiles
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    Layout.topMargin: 10
-                    spacing: 10
-                    Head {
-                        num: "03"; title: "Files"
-                        Label {
-                            text: root.fileQuery.length >= 2 ? root.fileResults.length + " resultados" : folderModel.count + " elementos"
-                            color: root.dim
-                            font.pixelSize: 10
-                        }
-                    }
+                    Rule { Layout.topMargin: 6 }
                     RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 8
-                        Chip { text: "Home"; onClicked: { root.filesFolder = root.homeUrl; fileSearch.input.text = "" } }
-                        Chip {
-                            text: " Up"
-                            onClicked: {
-                                if (root.localPath(root.filesFolder) !== "/") {
-                                    root.filesFolder = folderModel.parentFolder
-                                    fileSearch.input.text = ""
-                                }
-                            }
-                        }
-                        Label {
-                            Layout.fillWidth: true
-                            Layout.leftMargin: 6
-                            text: root.prettyPath(root.filesFolder)
-                            font.capitalization: Font.MixedCase
-                            elide: Text.ElideLeft
-                        }
-                        Chip { text: "Dolphin"; onClicked: Qt.openUrlExternally(root.filesFolder) }
-                    }
-                    Field {
-                        id: fileSearch
-                        Layout.fillWidth: true
-                        implicitHeight: 28
-                        prefix: ""
-                        placeholder: "Buscar en esta carpeta y subcarpetas..."
-                        onAccepted: {
-                            if (root.fileResults.length > 0)
-                                root.openEntry(root.fileResults[0].path, root.fileResults[0].isDir)
-                        }
-                        Timer {
-                            id: findDebounce
-                            interval: 250
-                            onTriggered: root.searchFiles(fileSearch.input.text)
-                        }
-                        Connections {
-                            target: fileSearch.input
-                            function onTextChanged() { findDebounce.restart() }
-                        }
-                    }
-                    ListView {
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        clip: true
-                        visible: root.fileQuery.length < 2
-                        model: folderModel
-                        QQC2.ScrollBar.vertical: Scroll {}
-                        delegate: FileRow {
-                            required property string fileName
-                            required property string filePath
-                            required property bool fileIsDir
-                            required property var fileSize
-                            required property date fileModified
-                            name: fileName
-                            isDir: fileIsDir
-                            meta: (fileIsDir ? "dir" : root.human(fileSize)) + "   " + Qt.formatDate(fileModified, "dd.MM.yy")
-                            onActivated: root.openEntry(filePath, fileIsDir)
-                        }
-                    }
-                    ListView {
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        clip: true
-                        visible: root.fileQuery.length >= 2
-                        model: root.fileResults
-                        QQC2.ScrollBar.vertical: Scroll {}
-                        delegate: FileRow {
-                            required property var modelData
-                            name: modelData.name
-                            isDir: modelData.isDir
-                            meta: modelData.dir
-                            onActivated: root.openEntry(modelData.path, modelData.isDir)
-                        }
-                    }
-                }
-
-                Rule { Layout.topMargin: 6 }
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 12
-                    Chip {
-                        text: "Settings"
-                        onClicked: runner.connectSource("systemsettings")
-                    }
-                    Label {
-                        Layout.fillWidth: true
-                        text: "Core // " + root.hostname + " · linux " + root.kernel
-                        color: root.dim
-                        font.pixelSize: 10
-                    }
-                }
-            }
-
-            // ===== DERECHA =====
-            ColumnLayout {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                Layout.preferredWidth: 1
-                spacing: 12
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    Pixel { text: root.now.toLocaleDateString(Qt.locale(), "dddd"); font.pixelSize: 90; font.letterSpacing: 2 }
-                    Item { Layout.fillWidth: true }
-                    Pixel {
-                        Layout.alignment: Qt.AlignBottom
-                        Layout.bottomMargin: 12
-                        text: Qt.formatTime(root.now, "HH:mm:ss")
-                        font.pixelSize: 36
-                        font.letterSpacing: 3
-                    }
-                }
-
-                RowLayout {
-                    visible: root.cfg.showWeather
-                    spacing: 16
-                    Rectangle {
-                        implicitWidth: 58
-                        implicitHeight: 58
-                        color: root.chip
-                        Text {
-                            anchors.centerIn: parent
-                            text: root.wGlyph
-                            color: root.bg
-                            font.family: root.mono
-                            font.pixelSize: 34
-                        }
-                    }
-                    ColumnLayout {
-                        spacing: 2
-                        Label { text: "Ciudad: " + root.cfg.city; font.pixelSize: 11 }
-                        Label { text: "Temperatura: " + root.wTemp + "  (sensación " + root.wFeels + ")"; font.pixelSize: 11 }
-                        Label { text: "Condición: " + root.wCond; font.pixelSize: 11 }
-                        Label { text: "Viento " + root.wWind + "  ·  humedad " + root.wHum + "  ·  act. " + root.wUpdated; font.pixelSize: 11; color: root.dim }
-                    }
-                }
-
-                // LINKS
-                ColumnLayout {
-                    visible: root.cfg.showLinks
-                    Layout.fillWidth: true
-                    Layout.topMargin: 22
-                    spacing: 14
-                    Head {
-                        num: "04"; title: "Links"
-                        Chip { text: "Add"; active: root.addingLink; onClicked: { root.addingLink = !root.addingLink; root.editLinks = false } }
-                        Chip { text: root.editLinks ? "Done" : "Edit"; active: root.editLinks; onClicked: { root.editLinks = !root.editLinks; root.addingLink = false } }
-                    }
-                    RowLayout {
-                        Layout.fillWidth: true
-                        visible: root.addingLink
-                        spacing: 10
-                        Field { id: linkName; Layout.preferredWidth: 160; implicitHeight: 26; placeholder: "Nombre" }
-                        Field {
-                            id: linkUrl
-                            Layout.fillWidth: true
-                            implicitHeight: 26
-                            placeholder: "URL"
-                            onAccepted: saveLink.clicked()
-                        }
-                        Chip { text: "Pri"; active: root.addToPri; onClicked: root.addToPri = true }
-                        Chip { text: "Sec"; active: !root.addToPri; onClicked: root.addToPri = false }
-                        Chip {
-                            id: saveLink
-                            text: "Save"
-                            onClicked: {
-                                if (root.addLink(linkName.input.text, linkUrl.input.text)) {
-                                    linkName.input.text = ""
-                                    linkUrl.input.text = ""
-                                    root.addingLink = false
-                                }
-                            }
-                        }
-                    }
-                    Flow {
-                        id: priFlow
                         Layout.fillWidth: true
                         spacing: 12
-                        Repeater {
-                            model: root.parsePairs(root.cfg.priLinks)
-                            delegate: Rectangle {
-                                required property var modelData
-                                required property int index
-                                width: Math.max(96, Math.floor((priFlow.width - 5 * priFlow.spacing) / 6))
-                                height: 38
-                                color: priMouse.containsMouse ? root.ink : "transparent"
-                                border.color: root.editLinks ? root.alert : root.ink
-                                border.width: 1
-                                Label {
-                                    anchors.centerIn: parent
-                                    width: parent.width - 12
-                                    horizontalAlignment: Text.AlignHCenter
-                                    text: (root.editLinks ? "× " : "") + modelData.a
-                                    color: priMouse.containsMouse ? root.bg : root.ink
-                                    font.pixelSize: 11
-                                }
-                                MouseArea {
-                                    id: priMouse
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: root.editLinks ? root.removeAt("priLinks", index) : Qt.openUrlExternally(modelData.b)
-                                }
-                            }
+                        Chip {
+                            text: "Settings"
+                            onClicked: runner.connectSource("systemsettings")
                         }
-                    }
-                    GridLayout {
-                        Layout.fillWidth: true
-                        Layout.topMargin: 4
-                        columns: 6
-                        rowSpacing: 10
-                        columnSpacing: 12
-                        Repeater {
-                            model: root.parsePairs(root.cfg.secLinks)
-                            delegate: Text {
-                                required property var modelData
-                                required property int index
-                                Layout.fillWidth: true
-                                Layout.preferredWidth: 1
-                                horizontalAlignment: Text.AlignHCenter
-                                text: (root.editLinks ? "× " : "") + modelData.a
-                                color: root.editLinks ? root.alert : secMouse.containsMouse ? root.ink : root.shade(0.72)
-                                font.family: root.mono
-                                font.pixelSize: 12
-                                font.underline: secMouse.containsMouse
-                                elide: Text.ElideRight
-                                MouseArea {
-                                    id: secMouse
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: root.editLinks ? root.removeAt("secLinks", index) : Qt.openUrlExternally(modelData.b)
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // SYS
-                ColumnLayout {
-                    visible: root.cfg.showSys
-                    Layout.fillWidth: true
-                    Layout.topMargin: 18
-                    spacing: 12
-                    Head {
-                        num: "05"; title: "Sys"
-                        Label { text: "Uptime " + root.uptimeText; color: root.dim; font.pixelSize: 10 }
-                    }
-                    GridLayout {
-                        columns: 2
-                        rowSpacing: 8
-                        columnSpacing: 40
-                        Bar { label: "Cpu"; value: root.cpu; fill: root.level(root.cpu); barWidth: 180 }
-                        Bar { label: "Ram"; value: root.mem; fill: root.level(root.mem); extra: root.memText; barWidth: 180 }
-                        Bar { label: "Disk"; value: root.disk; fill: root.level(root.disk); extra: root.diskText; barWidth: 180 }
-                    }
-                }
-
-                // MAP (Obsidian graph)
-                ColumnLayout {
-                    visible: root.cfg.showMap
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    Layout.topMargin: 18
-                    spacing: 10
-                    Head {
-                        num: "06"; title: "Map"
                         Label {
-                            text: root.graph.nodes.length + " notas · " + root.graph.edges.length + " enlaces"
+                            Layout.fillWidth: true
+                            text: "Core // " + root.hostname + " · linux " + root.kernel
                             color: root.dim
                             font.pixelSize: 10
                         }
-                        Chip { text: "Color"; active: root.graphColor; onClicked: root.graphColor = !root.graphColor }
-                        Chip { text: "Obsidian"; onClicked: Qt.openUrlExternally("obsidian://open?vault=" + encodeURIComponent(root.cfg.vaultName)) }
                     }
-                    Item {
-                        id: mapBox
+                }
+
+                // ===== DERECHA =====
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Layout.preferredWidth: 1
+                    spacing: 12
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Pixel { text: root.now.toLocaleDateString(Qt.locale(), "dddd"); font.pixelSize: 90; font.letterSpacing: 2 }
+                        Item { Layout.fillWidth: true }
+                        Pixel {
+                            Layout.alignment: Qt.AlignBottom
+                            Layout.bottomMargin: 12
+                            text: Qt.formatTime(root.now, "HH:mm:ss")
+                            font.pixelSize: 36
+                            font.letterSpacing: 3
+                        }
+                    }
+
+                    RowLayout {
+                        visible: root.cfg.showWeather
+                        spacing: 16
+                        Rectangle {
+                            implicitWidth: 58
+                            implicitHeight: 58
+                            color: root.chip
+                            Text {
+                                anchors.centerIn: parent
+                                text: root.wGlyph
+                                color: root.bg
+                                font.family: root.mono
+                                font.pixelSize: 34
+                            }
+                        }
+                        ColumnLayout {
+                            spacing: 2
+                            Label { text: "Ciudad: " + root.cfg.city; font.pixelSize: 11 }
+                            Label { text: "Temperatura: " + root.wTemp + "  (sensación " + root.wFeels + ")"; font.pixelSize: 11 }
+                            Label { text: "Condición: " + root.wCond; font.pixelSize: 11 }
+                            Label { text: "Viento " + root.wWind + "  ·  humedad " + root.wHum + "  ·  act. " + root.wUpdated; font.pixelSize: 11; color: root.dim }
+                        }
+                    }
+
+                    // LINKS
+                    ColumnLayout {
+                        visible: root.cfg.showLinks
+                        Layout.fillWidth: true
+                        Layout.topMargin: 22
+                        spacing: 14
+                        Head {
+                            num: "04"; title: "Links"
+                            Chip { text: "Add"; active: root.addingLink; onClicked: { root.addingLink = !root.addingLink; root.editLinks = false } }
+                            Chip { text: root.editLinks ? "Done" : "Edit"; active: root.editLinks; onClicked: { root.editLinks = !root.editLinks; root.addingLink = false } }
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            visible: root.addingLink
+                            spacing: 10
+                            Field { id: linkName; Layout.preferredWidth: 160; implicitHeight: 26; placeholder: "Nombre" }
+                            Field {
+                                id: linkUrl
+                                Layout.fillWidth: true
+                                implicitHeight: 26
+                                placeholder: "URL"
+                                onAccepted: saveLink.clicked()
+                            }
+                            Chip { text: "Pri"; active: root.addToPri; onClicked: root.addToPri = true }
+                            Chip { text: "Sec"; active: !root.addToPri; onClicked: root.addToPri = false }
+                            Chip {
+                                id: saveLink
+                                text: "Save"
+                                onClicked: {
+                                    if (root.addLink(linkName.input.text, linkUrl.input.text)) {
+                                        linkName.input.text = ""
+                                        linkUrl.input.text = ""
+                                        root.addingLink = false
+                                    }
+                                }
+                            }
+                        }
+                        Flow {
+                            id: priFlow
+                            Layout.fillWidth: true
+                            spacing: 12
+                            Repeater {
+                                model: root.parsePairs(root.cfg.priLinks)
+                                delegate: Rectangle {
+                                    required property var modelData
+                                    required property int index
+                                    width: Math.max(96, Math.floor((priFlow.width - 5 * priFlow.spacing) / 6))
+                                    height: 38
+                                    color: priMouse.containsMouse ? root.ink : "transparent"
+                                    border.color: root.editLinks ? root.alert : root.ink
+                                    border.width: 1
+                                    Label {
+                                        anchors.centerIn: parent
+                                        width: parent.width - 12
+                                        horizontalAlignment: Text.AlignHCenter
+                                        text: (root.editLinks ? "× " : "") + modelData.a
+                                        color: priMouse.containsMouse ? root.bg : root.ink
+                                        font.pixelSize: 11
+                                    }
+                                    MouseArea {
+                                        id: priMouse
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: root.editLinks ? root.removeAt("priLinks", index) : Qt.openUrlExternally(modelData.b)
+                                    }
+                                }
+                            }
+                        }
+                        GridLayout {
+                            Layout.fillWidth: true
+                            Layout.topMargin: 4
+                            columns: 6
+                            rowSpacing: 10
+                            columnSpacing: 12
+                            Repeater {
+                                model: root.parsePairs(root.cfg.secLinks)
+                                delegate: Text {
+                                    required property var modelData
+                                    required property int index
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 1
+                                    horizontalAlignment: Text.AlignHCenter
+                                    text: (root.editLinks ? "× " : "") + modelData.a
+                                    color: root.editLinks ? root.alert : secMouse.containsMouse ? root.ink : root.shade(0.72)
+                                    font.family: root.mono
+                                    font.pixelSize: 12
+                                    font.underline: secMouse.containsMouse
+                                    elide: Text.ElideRight
+                                    MouseArea {
+                                        id: secMouse
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: root.editLinks ? root.removeAt("secLinks", index) : Qt.openUrlExternally(modelData.b)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // SYS
+                    ColumnLayout {
+                        visible: root.cfg.showSys
+                        Layout.fillWidth: true
+                        Layout.topMargin: 18
+                        spacing: 12
+                        Head {
+                            num: "05"; title: "Sys"
+                            Label { text: "Uptime " + root.uptimeText; color: root.dim; font.pixelSize: 10 }
+                        }
+                        GridLayout {
+                            columns: 2
+                            rowSpacing: 8
+                            columnSpacing: 40
+                            Bar { label: "Cpu"; value: root.cpu; fill: root.level(root.cpu); barWidth: 180 }
+                            Bar { label: "Ram"; value: root.mem; fill: root.level(root.mem); extra: root.memText; barWidth: 180 }
+                            Bar { label: "Disk"; value: root.disk; fill: root.level(root.disk); extra: root.diskText; barWidth: 180 }
+                        }
+                    }
+
+                    // MAP (Obsidian graph)
+                    ColumnLayout {
+                        visible: root.cfg.showMap
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        property int hovered: -1
-                        property real t: 0
-                        readonly property int padX: 20
-                        readonly property int padTop: 14
-                        readonly property int padBottom: 14
-                                onWidthChanged: aspectDebounce.restart()
-                                onHeightChanged: aspectDebounce.restart()
-                                Timer {
-                                    id: aspectDebounce
-                                    interval: 400
-                                    onTriggered: {
-                                        const h = mapBox.height - mapBox.padTop - mapBox.padBottom
-                                        if (h > 40)
-                                            root.mapAspect = Math.round((mapBox.width - 2 * mapBox.padX) / h * 10) / 10
+                        Layout.topMargin: 18
+                        spacing: 10
+                        Head {
+                            num: "06"; title: "Map"
+                            Label {
+                                text: root.graph.nodes.length + " notas · " + root.graph.edges.length + " enlaces"
+                                color: root.dim
+                                font.pixelSize: 10
+                            }
+                            Chip { text: "Color"; active: root.graphColor; onClicked: root.graphColor = !root.graphColor }
+                            Chip { text: "Obsidian"; onClicked: Qt.openUrlExternally("obsidian://open?vault=" + encodeURIComponent(root.cfg.vaultName)) }
+                        }
+                        Item {
+                            id: mapBox
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            property int hovered: -1
+                            property real t: 0
+                            readonly property int padX: 20
+                            readonly property int padTop: 14
+                            readonly property int padBottom: 14
+                                    onWidthChanged: aspectDebounce.restart()
+                                    onHeightChanged: aspectDebounce.restart()
+                                    Timer {
+                                        id: aspectDebounce
+                                        interval: 400
+                                        onTriggered: {
+                                            const h = mapBox.height - mapBox.padTop - mapBox.padBottom
+                                            if (h > 40)
+                                                root.mapAspect = Math.round((mapBox.width - 2 * mapBox.padX) / h * 10) / 10
+                                        }
                                     }
-                                }
 
-                                function pointOf(i) {
-                                    const n = root.graph.nodes[i]
-                                    const drift = 1.4
-                                    return {
-                                        x: padX + n.x * (width - 2 * padX) + Math.sin(t + root.graph.phase[i]) * drift,
-                                        y: padTop + n.y * (height - padTop - padBottom) + Math.cos(t * 0.8 + root.graph.phase[i]) * drift
+                                    function pointOf(i) {
+                                        const n = root.graph.nodes[i]
+                                        const drift = 1.4
+                                        return {
+                                            x: padX + n.x * (width - 2 * padX) + Math.sin(t + root.graph.phase[i]) * drift,
+                                            y: padTop + n.y * (height - padTop - padBottom) + Math.cos(t * 0.8 + root.graph.phase[i]) * drift
+                                        }
                                     }
-                                }
-                                function radiusOf(i) { return 1.8 + Math.sqrt(root.graph.nodes[i].deg) * 1.3 }
+                                    function radiusOf(i) { return 1.8 + Math.sqrt(root.graph.nodes[i].deg) * 1.3 }
 
-                                // Solo con el ratón encima: a 20 fps en reposo, plasmashell gastaba casi un núcleo.
-                                Timer {
-                                    interval: 50; repeat: true
-                                    running: mapBox.visible && mapMouse.containsMouse && root.graph.nodes.length > 0
-                                    onTriggered: { mapBox.t += 0.03; mapCanvas.requestPaint() }
-                                }
-
-                                Canvas {
-                                    // Repinta si cambia el esquema de color.
-                                    readonly property string scheme: "" + root.ink + root.bg + root.accent
-                                    onSchemeChanged: requestPaint()
-                                    id: mapCanvas
-                                    readonly property var graph: root.graph
-                                    onGraphChanged: requestPaint()
-                                    anchors.fill: parent
-                                    function rgba(c, a) { return "rgba(" + [c.r, c.g, c.b].map(v => Math.round(v * 255)) + "," + a + ")" }
-                                    // Punto de control de la curva de un enlace: desplazado en perpendicular, a un lado u otro según el enlace.
-                                    function bend(p, q, k) {
-                                        const s = (k % 2 ? 1 : -1) * 0.12
-                                        return { x: (p.x + q.x) / 2 - (q.y - p.y) * s, y: (p.y + q.y) / 2 + (q.x - p.x) * s }
+                                    // Solo con el ratón encima: a 20 fps en reposo, plasmashell gastaba casi un núcleo.
+                                    Timer {
+                                        interval: 50; repeat: true
+                                        running: mapBox.visible && mapMouse.containsMouse && root.graph.nodes.length > 0
+                                        onTriggered: { mapBox.t += 0.03; mapCanvas.requestPaint() }
                                     }
-                                    onPaint: {
-                                        const ctx = getContext("2d")
-                                        ctx.reset()
-                                        const g = root.graph
-                                        if (!g.nodes.length)
-                                            return
-                                        const h = mapBox.hovered
-                                        const near = h >= 0 ? new Set(g.neighbors[h].concat([h])) : null
-                                        const pts = g.nodes.map((_, i) => mapBox.pointOf(i))
-                                        const hub = i => g.nodes[i].deg >= 8
-                                        const ink = root.ink, acc = root.accent
 
-                                        // rejilla de puntos, tipo radar
-                                        ctx.fillStyle = rgba(ink, 0.07)
-                                        for (let gx = mapBox.padX; gx < width; gx += 32)
-                                            for (let gy = 8; gy < height; gy += 32)
-                                                ctx.fillRect(gx, gy, 1, 1)
-
-                                        // enlaces
-                                        ctx.lineWidth = 1
-                                        g.edges.forEach((e, k) => {
-                                            const p = pts[e[0]], q = pts[e[1]], c = bend(p, q, k)
-                                            const lit = near && (e[0] === h || e[1] === h)
-                                            ctx.strokeStyle = lit ? rgba(acc, 0.85) : near ? rgba(ink, 0.05)
-                                                            : rgba(ink, hub(e[0]) || hub(e[1]) ? 0.2 : 0.12)
-                                            ctx.beginPath()
-                                            ctx.moveTo(p.x, p.y)
-                                            ctx.quadraticCurveTo(c.x, c.y, q.x, q.y)
-                                            ctx.stroke()
-                                        })
-
-                                        // señal: un pulso por enlace de cada nodo central, o por los del nodo señalado
-                                        g.edges.forEach((e, k) => {
-                                            const on = near ? (e[0] === h || e[1] === h) : (hub(e[0]) || hub(e[1]))
-                                            if (!on)
+                                    Canvas {
+                                        // Repinta si cambia el esquema de color.
+                                        readonly property string scheme: "" + root.ink + root.bg + root.accent
+                                        onSchemeChanged: requestPaint()
+                                        id: mapCanvas
+                                        readonly property var graph: root.graph
+                                        onGraphChanged: requestPaint()
+                                        anchors.fill: parent
+                                        function rgba(c, a) { return "rgba(" + [c.r, c.g, c.b].map(v => Math.round(v * 255)) + "," + a + ")" }
+                                        // Punto de control de la curva de un enlace: desplazado en perpendicular, a un lado u otro según el enlace.
+                                        function bend(p, q, k) {
+                                            const s = (k % 2 ? 1 : -1) * 0.12
+                                            return { x: (p.x + q.x) / 2 - (q.y - p.y) * s, y: (p.y + q.y) / 2 + (q.x - p.x) * s }
+                                        }
+                                        onPaint: {
+                                            const ctx = getContext("2d")
+                                            ctx.reset()
+                                            const g = root.graph
+                                            if (!g.nodes.length)
                                                 return
-                                            const f = (mapBox.t * 0.35 + g.phase[k % g.phase.length] * 0.13) % 1
-                                            const from = hub(e[0]) || e[0] === h ? 0 : 1
-                                            const s = from ? 1 - f : f
-                                            const p = pts[e[0]], q = pts[e[1]], c = bend(p, q, k)
-                                            const x = (1 - s) * (1 - s) * p.x + 2 * (1 - s) * s * c.x + s * s * q.x
-                                            const y = (1 - s) * (1 - s) * p.y + 2 * (1 - s) * s * c.y + s * s * q.y
-                                            ctx.fillStyle = rgba(near ? acc : ink, 0.55 * Math.sin(Math.PI * f))
-                                            ctx.fillRect(x - 1, y - 1, 2, 2)
-                                        })
+                                            const h = mapBox.hovered
+                                            const near = h >= 0 ? new Set(g.neighbors[h].concat([h])) : null
+                                            const pts = g.nodes.map((_, i) => mapBox.pointOf(i))
+                                            const hub = i => g.nodes[i].deg >= 8
+                                            const ink = root.ink, acc = root.accent
 
-                                        // nodos
-                                        g.nodes.forEach((n, i) => {
-                                            const x = pts[i].x, y = pts[i].y
-                                            const own = root.graphColor && n.color ? n.color : ""
-                                            ctx.globalAlpha = near && !near.has(i) ? 0.15 : 1
-                                            if (hub(i) || i === h) {
-                                                const r = mapBox.radiusOf(i)
-                                                ctx.fillStyle = i === h ? String(acc) : own || String(ink)
-                                                ctx.beginPath(); ctx.arc(x, y, Math.max(2.5, r * 0.45), 0, 2 * Math.PI); ctx.fill()
-                                                ctx.strokeStyle = i === h ? String(acc) : own || rgba(ink, 0.6)
-                                                ctx.beginPath(); ctx.arc(x, y, r + 2, 0, 2 * Math.PI); ctx.stroke()
-                                            } else {
-                                                ctx.fillStyle = own || (n.deg >= 3 ? String(root.shade(0.75)) : n.deg ? String(root.shade(0.5)) : String(root.shade(0.3)))
-                                                ctx.beginPath(); ctx.arc(x, y, n.deg >= 3 ? 2.2 : 1.6, 0, 2 * Math.PI); ctx.fill()
+                                            // rejilla de puntos, tipo radar
+                                            ctx.fillStyle = rgba(ink, 0.07)
+                                            for (let gx = mapBox.padX; gx < width; gx += 32)
+                                                for (let gy = 8; gy < height; gy += 32)
+                                                    ctx.fillRect(gx, gy, 1, 1)
+
+                                            // enlaces
+                                            ctx.lineWidth = 1
+                                            g.edges.forEach((e, k) => {
+                                                const p = pts[e[0]], q = pts[e[1]], c = bend(p, q, k)
+                                                const lit = near && (e[0] === h || e[1] === h)
+                                                ctx.strokeStyle = lit ? rgba(acc, 0.85) : near ? rgba(ink, 0.05)
+                                                                : rgba(ink, hub(e[0]) || hub(e[1]) ? 0.2 : 0.12)
+                                                ctx.beginPath()
+                                                ctx.moveTo(p.x, p.y)
+                                                ctx.quadraticCurveTo(c.x, c.y, q.x, q.y)
+                                                ctx.stroke()
+                                            })
+
+                                            // señal: un pulso por enlace de cada nodo central, o por los del nodo señalado
+                                            g.edges.forEach((e, k) => {
+                                                const on = near ? (e[0] === h || e[1] === h) : (hub(e[0]) || hub(e[1]))
+                                                if (!on)
+                                                    return
+                                                const f = (mapBox.t * 0.35 + g.phase[k % g.phase.length] * 0.13) % 1
+                                                const from = hub(e[0]) || e[0] === h ? 0 : 1
+                                                const s = from ? 1 - f : f
+                                                const p = pts[e[0]], q = pts[e[1]], c = bend(p, q, k)
+                                                const x = (1 - s) * (1 - s) * p.x + 2 * (1 - s) * s * c.x + s * s * q.x
+                                                const y = (1 - s) * (1 - s) * p.y + 2 * (1 - s) * s * c.y + s * s * q.y
+                                                ctx.fillStyle = rgba(near ? acc : ink, 0.55 * Math.sin(Math.PI * f))
+                                                ctx.fillRect(x - 1, y - 1, 2, 2)
+                                            })
+
+                                            // nodos
+                                            g.nodes.forEach((n, i) => {
+                                                const x = pts[i].x, y = pts[i].y
+                                                const own = root.graphColor && n.color ? n.color : ""
+                                                ctx.globalAlpha = near && !near.has(i) ? 0.15 : 1
+                                                if (hub(i) || i === h) {
+                                                    const r = mapBox.radiusOf(i)
+                                                    ctx.fillStyle = i === h ? String(acc) : own || String(ink)
+                                                    ctx.beginPath(); ctx.arc(x, y, Math.max(2.5, r * 0.45), 0, 2 * Math.PI); ctx.fill()
+                                                    ctx.strokeStyle = i === h ? String(acc) : own || rgba(ink, 0.6)
+                                                    ctx.beginPath(); ctx.arc(x, y, r + 2, 0, 2 * Math.PI); ctx.stroke()
+                                                } else {
+                                                    ctx.fillStyle = own || (n.deg >= 3 ? String(root.shade(0.75)) : n.deg ? String(root.shade(0.5)) : String(root.shade(0.3)))
+                                                    ctx.beginPath(); ctx.arc(x, y, n.deg >= 3 ? 2.2 : 1.6, 0, 2 * Math.PI); ctx.fill()
+                                                }
+                                            })
+                                            ctx.globalAlpha = 1
+
+                                            // etiquetas sin caja: un contorno del color del fondo las separa de las líneas
+                                            ctx.textBaseline = "middle"
+                                            ctx.lineJoin = "round"
+                                            // Resumen: fecha AAAA-MM-DD a MM-DD, sin "(proyecto)" y recortado; las que chocan con otra no se pintan.
+                                            const placed = []
+                                            const label = (i, size, color, max) => {
+                                                ctx.font = size + "px '" + root.mono + "'"
+                                                let t = g.nodes[i].name.replace(/^\d{4}-(\d{2}-\d{2}) - /, "$1 ").replace(/ \(proyecto\)$/i, "").toUpperCase()
+                                                if (t.length > max)
+                                                    t = t.slice(0, max - 1).replace(/\s+$/, "") + "…"
+                                                const w = ctx.measureText(t).width
+                                                const r = hub(i) || i === h ? mapBox.radiusOf(i) + 8 : 7
+                                                const x = pts[i].x + r + w > width ? pts[i].x - r - w : pts[i].x + r
+                                                const box = { x: x - 2, y: pts[i].y - size / 2 - 2, w: w + 4, h: size + 4 }
+                                                if (placed.some(b => box.x < b.x + b.w && b.x < box.x + box.w && box.y < b.y + b.h && b.y < box.y + box.h))
+                                                    return
+                                                placed.push(box)
+                                                ctx.strokeStyle = String(root.bg)
+                                                ctx.lineWidth = 4
+                                                ctx.strokeText(t, x, pts[i].y)
+                                                ctx.fillStyle = color
+                                                ctx.fillText(t, x, pts[i].y)
                                             }
-                                        })
-                                        ctx.globalAlpha = 1
+                                            if (h >= 0) {
+                                                label(h, 12, String(ink), 32)
+                                                g.neighbors[h].forEach(i => label(i, 10, String(root.shade(0.6)), 18))
+                                            } else {
+                                                g.nodes.forEach((n, i) => { if (hub(i)) label(i, 11, String(root.shade(0.72)), 24) })
+                                            }
 
-                                        // etiquetas sin caja: un contorno del color del fondo las separa de las líneas
-                                        ctx.textBaseline = "middle"
-                                        ctx.lineJoin = "round"
-                                        // Resumen: fecha AAAA-MM-DD a MM-DD, sin "(proyecto)" y recortado; las que chocan con otra no se pintan.
-                                        const placed = []
-                                        const label = (i, size, color, max) => {
-                                            ctx.font = size + "px '" + root.mono + "'"
-                                            let t = g.nodes[i].name.replace(/^\d{4}-(\d{2}-\d{2}) - /, "$1 ").replace(/ \(proyecto\)$/i, "").toUpperCase()
-                                            if (t.length > max)
-                                                t = t.slice(0, max - 1).replace(/\s+$/, "") + "…"
-                                            const w = ctx.measureText(t).width
-                                            const r = hub(i) || i === h ? mapBox.radiusOf(i) + 8 : 7
-                                            const x = pts[i].x + r + w > width ? pts[i].x - r - w : pts[i].x + r
-                                            const box = { x: x - 2, y: pts[i].y - size / 2 - 2, w: w + 4, h: size + 4 }
-                                            if (placed.some(b => box.x < b.x + b.w && b.x < box.x + box.w && box.y < b.y + b.h && b.y < box.y + box.h))
-                                                return
-                                            placed.push(box)
-                                            ctx.strokeStyle = String(root.bg)
-                                            ctx.lineWidth = 4
-                                            ctx.strokeText(t, x, pts[i].y)
-                                            ctx.fillStyle = color
-                                            ctx.fillText(t, x, pts[i].y)
-                                        }
-                                        if (h >= 0) {
-                                            label(h, 12, String(ink), 32)
-                                            g.neighbors[h].forEach(i => label(i, 10, String(root.shade(0.6)), 18))
-                                        } else {
-                                            g.nodes.forEach((n, i) => { if (hub(i)) label(i, 11, String(root.shade(0.72)), 24) })
-                                        }
-
-                                        const orphanCount = g.nodes.filter(n => !n.deg).length
-                                        if (orphanCount) {
-                                            ctx.font = "10px '" + root.mono + "'"
-                                            ctx.fillStyle = String(root.shade(0.39))
-                                            ctx.fillText("SIN ENLACES (" + orphanCount + ")", mapBox.padX + 0.25 * (width - 2 * mapBox.padX) + 14, height - mapBox.padBottom)
+                                            const orphanCount = g.nodes.filter(n => !n.deg).length
+                                            if (orphanCount) {
+                                                ctx.font = "10px '" + root.mono + "'"
+                                                ctx.fillStyle = String(root.shade(0.39))
+                                                ctx.fillText("SIN ENLACES (" + orphanCount + ")", mapBox.padX + 0.25 * (width - 2 * mapBox.padX) + 14, height - mapBox.padBottom)
+                                            }
                                         }
                                     }
-                                }
 
-                                MouseArea {
-                                    id: mapMouse
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: mapBox.hovered >= 0 ? Qt.PointingHandCursor : Qt.ArrowCursor
-                                    onPositionChanged: mouse => {
-                                        let best = -1, bestD = 14 * 14
-                                        for (let i = 0; i < root.graph.nodes.length; i++) {
-                                            const p = mapBox.pointOf(i)
-                                            const d = (p.x - mouse.x) ** 2 + (p.y - mouse.y) ** 2
-                                            if (d < bestD) { bestD = d; best = i }
+                                    MouseArea {
+                                        id: mapMouse
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: mapBox.hovered >= 0 ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                        onPositionChanged: mouse => {
+                                            let best = -1, bestD = 14 * 14
+                                            for (let i = 0; i < root.graph.nodes.length; i++) {
+                                                const p = mapBox.pointOf(i)
+                                                const d = (p.x - mouse.x) ** 2 + (p.y - mouse.y) ** 2
+                                                if (d < bestD) { bestD = d; best = i }
+                                            }
+                                            mapBox.hovered = best
                                         }
-                                        mapBox.hovered = best
+                                        onExited: { mapBox.hovered = -1; mapCanvas.requestPaint() }
+                                        onClicked: if (mapBox.hovered >= 0) root.openNote(root.graph.nodes[mapBox.hovered].path)
                                     }
-                                    onExited: { mapBox.hovered = -1; mapCanvas.requestPaint() }
-                                    onClicked: if (mapBox.hovered >= 0) root.openNote(root.graph.nodes[mapBox.hovered].path)
-                                }
+                        }
+                    }
+
+                    Item { Layout.fillHeight: true; visible: !root.cfg.showMap }
+
+                    Rule { Layout.topMargin: 6 }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 12
+                        Item { Layout.fillWidth: true }
+                        Ring {}
+                        Label { text: "Sys online"; color: root.dim; font.pixelSize: 10 }
                     }
                 }
+            }
 
-                Item { Layout.fillHeight: true; visible: !root.cfg.showMap }
-
-                Rule { Layout.topMargin: 6 }
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 12
-                    Item { Layout.fillWidth: true }
-                    Ring {}
-                    Label { text: "Sys online"; color: root.dim; font.pixelSize: 10 }
+            // CRT scanlines
+            Canvas {
+                // Repinta si cambia el esquema de color.
+                readonly property string scheme: "" + root.ink + root.bg + root.accent
+                onSchemeChanged: requestPaint()
+                anchors.fill: parent
+                opacity: 0.06
+                onPaint: {
+                    const ctx = getContext("2d")
+                    ctx.fillStyle = String(root.ink)
+                    for (let y = 0; y < height; y += 3)
+                        ctx.fillRect(0, y, width, 1)
                 }
             }
-        }
 
-        // CRT scanlines
-        Canvas {
-            // Repinta si cambia el esquema de color.
-            readonly property string scheme: "" + root.ink + root.bg + root.accent
-            onSchemeChanged: requestPaint()
-            anchors.fill: parent
-            opacity: 0.06
-            onPaint: {
-                const ctx = getContext("2d")
-                ctx.fillStyle = String(root.ink)
-                for (let y = 0; y < height; y += 3)
-                    ctx.fillRect(0, y, width, 1)
-            }
-        }
-
-        // boot sweep
-        Rectangle {
-            id: sweep
-            width: parent.width
-            height: 2
-            color: root.ink
-            opacity: 0
-            SequentialAnimation {
-                running: true
-                PropertyAction { target: sweep; property: "opacity"; value: 0.5 }
-                NumberAnimation { target: sweep; property: "y"; from: 0; to: frame.height; duration: 1100; easing.type: Easing.InOutQuad }
-                PropertyAction { target: sweep; property: "opacity"; value: 0 }
+            // boot sweep
+            Rectangle {
+                id: sweep
+                width: parent.width
+                height: 2
+                color: root.ink
+                opacity: 0
+                SequentialAnimation {
+                    running: true
+                    PropertyAction { target: sweep; property: "opacity"; value: 0.5 }
+                    NumberAnimation { target: sweep; property: "y"; from: 0; to: frame.height; duration: 1100; easing.type: Easing.InOutQuad }
+                    PropertyAction { target: sweep; property: "opacity"; value: 0 }
+                }
             }
         }
     }

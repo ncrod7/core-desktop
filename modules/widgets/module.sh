@@ -97,7 +97,8 @@ write_user_config() {
         local w=(kwriteconfig6 --file "$rc" --group Containments --group "$c" --group Applets --group "$a" --group Configuration --group General)
         [[ $p == org.nico.core ]] && keys+=(vault)
         [[ $p == org.nico.corebar ]] || fit_widget "$c" "$a" "${p#org.nico.}"
-        for k in colorful borderless; do v=$(get "$k"); [[ -z $v ]] || "${w[@]}" --key "$k" "$v"; done
+        for k in colorful borderless mode; do v=$(get "$k"); [[ -z $v ]] || "${w[@]}" --key "$k" "$v"; done
+        [[ $p == org.nico.corebar ]] || "${w[@]}" --key glassWall -- "$(wall_path)"
         for k in $(sed -n "s/^${p#org.nico.}\.\(show[A-Za-z]*\)=.*/\1/p" "$STATE_FILE" 2>/dev/null); do
             "${w[@]}" --key "$k" "$(get "${p#org.nico.}.$k")"
         done
@@ -150,6 +151,37 @@ apply() {
     cp -a "$D/fonts/doto" ~/.local/share/fonts/
     fc-cache -f ~/.local/share/fonts
     load_layout "$D/layout.js"
+    # El layout trae los paneles y el fondo del modo core.
+    [[ $(setting_get mode) == core ]] || { wait_shell && apply_mode; }
+}
+
+wait_shell() {
+    local i
+    for i in {1..40}; do shell_js evaluateScript 'print(1)' &>/dev/null && return 0; sleep 0.25; done
+    log "plasmashell no responde: aplica el modo con core-ctl mode $(setting_get mode)"
+    return 1
+}
+
+wall_path() { echo "$D/modes/glass/$(setting_get glassWall).jpg"; }
+
+# Modo del escritorio: estilo de los widgets, paneles flotantes o no y fondo de pantalla.
+# En core el fondo es el del módulo wallpaper si está activo y, si no, negro como en el layout.
+apply_mode() {
+    local m wall float=false plugin=org.kde.color cfg="d.writeConfig('Color', '0,0,0')"
+    m=$(setting_get mode); wall=$(wall_path)
+    live_config 'org.nico.core(hud|bar)?' mode "'$m'"
+    live_config 'org.nico.core(hud)?' glassWall "$(jq -Rn --arg p "$wall" '$p')"
+    case $m in
+    instrument) cfg="d.writeConfig('Color', '10,10,10')" ;;
+    dots) float=true ;;
+    glass)
+        float=true; plugin=org.kde.image
+        cfg="d.writeConfig('Image', $(jq -Rn --arg p "file://$wall" '$p')); d.writeConfig('FillMode', 2)" ;;
+    core) if [[ $(get wallpaper) == on ]]; then plugin=; (load wallpaper; apply); fi ;;
+    esac
+    shell_js evaluateScript "panels().forEach(function (p) { p.floating = $float });
+        if ('$plugin') desktops().forEach(function (d) {
+            d.wallpaperPlugin = '$plugin'; d.currentConfigGroup = ['Wallpaper', '$plugin', 'General']; $cfg })" >/dev/null
 }
 
 remove() {
@@ -191,7 +223,9 @@ if [[ -f $D/deps.conf ]]; then source "$D/deps.conf"; fi
 # Paneles de cada widget que se pueden ocultar (clave de su config, sin el "show"); los visibles ocupan el hueco.
 PANELS_CORE=(Notes:"Notas y tareas" Files:"Archivos" Weather:"Tiempo" Links:"Enlaces" Sys:"Sistema" Map:"Mapa de Obsidian")
 PANELS_HUD=(Calendar:"Calendario" System:"Sistema" Weather:"Tiempo" Media:"Música" Claude:"Mascota de Claude Code" Opencode:"Mascota de OpenCode (si lo tienes)" Codex:"Mascota de Codex (si lo tienes)" Top:"Procesos")
-SETTINGS=("city|text|Ciudad del tiempo" "vault|folder|Bóveda de Obsidian" "colorful|bool|Widgets en color (acento y colores de estado del esquema)" "borderless|bool|Widgets sin bordes (fundidos con el fondo)")
+SETTINGS=("mode|choice:core,instrument,dots,glass|Modo: core (HUD), instrument, dots o glass"
+    "glassWall|choice:aurora,dusk,ocean,moss,ember,mono|Glass · Fondo")
+SETTINGS+=("city|text|Ciudad del tiempo" "vault|folder|Bóveda de Obsidian" "colorful|bool|Widgets en color (acento y colores de estado del esquema)" "borderless|bool|Widgets sin bordes (fundidos con el fondo)")
 SETTINGS+=("corebar.showEac|bool|Barra · Botón Reboot EAC (si tienes eac-setup)")
 SETTINGS+=("core.fullscreen|bool|Dashboard · Pantalla completa" "corehud.fullscreen|bool|HUD · Pantalla completa")
 for p in "${PANELS_CORE[@]}"; do SETTINGS+=("core.show${p%%:*}|bool|Dashboard · ${p#*:}"); done
@@ -201,6 +235,8 @@ setting_get() {
     local v; v=$(get "$1")
     case $1 in
     corebar.showEac) echo "${v:-false}" ;;
+    mode) echo "${v:-core}" ;;
+    glassWall) echo "${v:-aurora}" ;;
     *.show*) echo "${v:-true}" ;;
     *.fullscreen) echo "${v:-false}" ;;
     colorful | borderless) echo "${v:-false}" ;;
@@ -210,6 +246,7 @@ setting_get() {
 setting_set() {
     case $1 in
     *.fullscreen) set_ "$1" "$2"; reconfigure ;;
+    mode | glassWall) set_ "$1" "$2"; apply_mode ;;
     *.show*) set_ "$1" "$2"; live_config "org.nico.${1%%.*}" "${1#*.}" "$2" ;;
     colorful) set_ colorful "$2"; live_config 'org.nico.core(hud|bar)?' colorful "$2" ;;
     borderless) set_ borderless "$2"; live_config 'org.nico.core(hud)?' borderless "$2" ;;
