@@ -562,38 +562,6 @@ PlasmoidItem {
         border.width: Plasmoid.configuration.borderless ? 0 : 1
         clip: true
 
-        // Decoración HUD del marco: esquinas y rótulos de borde, en el mismo espacio de diseño que el contenido.
-        Item {
-            width: frame.design.width
-            height: frame.design.height
-            transformOrigin: Item.TopLeft
-            scale: frame.fit
-            x: (frame.width - frame.design.width * frame.fit) / 2
-            y: (frame.height - frame.design.height * frame.fit) / 2
-            Label { x: 46; y: 9; text: "Core // dashboard"; color: root.dim; font.pixelSize: 9; font.letterSpacing: 2 }
-            Label {
-                anchors.right: parent.right
-                anchors.rightMargin: 46
-                y: 9
-                readonly property real lat: Number(root.cfg.latitude)
-                readonly property real lon: Number(root.cfg.longitude)
-                text: Math.abs(lat).toFixed(2) + "° " + (lat < 0 ? "S" : "N") + "  " + Math.abs(lon).toFixed(2) + "° " + (lon < 0 ? "W" : "E") + "  //  " + root.cfg.city
-                color: root.dim
-                font.pixelSize: 9
-                font.letterSpacing: 2
-            }
-            Label {
-                anchors.right: parent.right
-                anchors.rightMargin: 46
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: 6
-                text: Qt.formatDateTime(root.now, "yyyy-MM-dd'T'HH:mm:ss")
-                color: root.dim
-                font.pixelSize: 9
-                font.letterSpacing: 2
-            }
-        }
-
         RowLayout {
             id: content
             width: frame.design.width - 80
