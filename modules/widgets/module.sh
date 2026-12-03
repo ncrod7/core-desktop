@@ -59,6 +59,34 @@ JS
     systemctl --user start plasma-plasmashell
 }
 
+# Pantalla completa por widget (core.fullscreen, corehud.fullscreen): cambia su hueco en ItemGeometries y
+# guarda el anterior para poder volver. Solo con plasmashell parado.
+# shortcut: un hueco guardado por widget y reserva del panel más grueso; revisar si hay dos copias o paneles laterales.
+fit_widget() {
+    local c=$1 a=$2 saved=$CONF/geometry.$3 want key val old new size big reserve keys
+    local conf=${XDG_CONFIG_HOME:-$HOME/.config}
+    local rc=$conf/plasma-org.kde.plasma.desktop-appletsrc
+    want=$(get "$3.fullscreen")
+    [[ $want == true || -f $saved ]] || return 0
+    reserve=$(sed -n 's/^thickness=//p' "$conf/plasmashellrc" 2>/dev/null | sort -n | tail -1)
+    keys=$(awk -v s="[Containments][$c]" '/^\[/ { on = ($0 == s); next } on && /^ItemGeometries/' "$rc")
+    big=$(sed -n 's/^ItemGeometries-\([0-9]*x[0-9]*\)=.*/\1/p' <<<"$keys" | sort -t x -k1,1n | tail -1)
+    while IFS='=' read -r key val; do
+        [[ $val =~ (^|;)Applet-$a:([^;]*) ]] || continue
+        old=${BASH_REMATCH[2]}
+        if [[ $want == true ]]; then
+            grep -qs "^$key=" "$saved" || { mkdir -p "$CONF"; echo "$key=$old" >>"$saved"; }
+            size=$big; [[ $key == ItemGeometries-* ]] && size=${key#ItemGeometries-}
+            new=0,0,${size%x*},$((${size#*x} - ${reserve:-30})),0
+        else
+            new=$(sed -n "s/^$key=//p" "$saved")
+            [[ -n $new ]] || continue
+        fi
+        kwriteconfig6 --file "$rc" --group Containments --group "$c" --key "$key" "${val/"Applet-$a:$old"/"Applet-$a:$new"}"
+    done <<<"$keys"
+    [[ $want == true ]] || rm -f "$saved"
+}
+
 # Ciudad y bóveda elegidas con core-ctl (city, vault) a la config del Dashboard y del HUD.
 # Se escribe con plasmashell parado, que si no la pisa al salir.
 write_user_config() {
@@ -68,6 +96,7 @@ write_user_config() {
         local keys=(city latitude longitude)
         local w=(kwriteconfig6 --file "$rc" --group Containments --group "$c" --group Applets --group "$a" --group Configuration --group General)
         [[ $p == org.nico.core ]] && keys+=(vault)
+        [[ $p == org.nico.corebar ]] || fit_widget "$c" "$a" "${p#org.nico.}"
         for k in colorful borderless; do v=$(get "$k"); [[ -z $v ]] || "${w[@]}" --key "$k" "$v"; done
         for k in $(sed -n "s/^${p#org.nico.}\.\(show[A-Za-z]*\)=.*/\1/p" "$STATE_FILE" 2>/dev/null); do
             "${w[@]}" --key "$k" "$(get "${p#org.nico.}.$k")"
@@ -164,6 +193,7 @@ PANELS_CORE=(Notes:"Notas y tareas" Files:"Archivos" Weather:"Tiempo" Links:"Enl
 PANELS_HUD=(Calendar:"Calendario" System:"Sistema" Weather:"Tiempo" Media:"Música" Claude:"Mascota de Claude Code" Opencode:"Mascota de OpenCode (si lo tienes)" Codex:"Mascota de Codex (si lo tienes)" Top:"Procesos")
 SETTINGS=("city|text|Ciudad del tiempo" "vault|folder|Bóveda de Obsidian" "colorful|bool|Widgets en color (acento y colores de estado del esquema)" "borderless|bool|Widgets sin bordes (fundidos con el fondo)")
 SETTINGS+=("corebar.showEac|bool|Barra · Botón Reboot EAC (si tienes eac-setup)")
+SETTINGS+=("core.fullscreen|bool|Dashboard · Pantalla completa" "corehud.fullscreen|bool|HUD · Pantalla completa")
 for p in "${PANELS_CORE[@]}"; do SETTINGS+=("core.show${p%%:*}|bool|Dashboard · ${p#*:}"); done
 for p in "${PANELS_HUD[@]}"; do SETTINGS+=("corehud.show${p%%:*}|bool|HUD · ${p#*:}"); done
 
@@ -172,12 +202,14 @@ setting_get() {
     case $1 in
     corebar.showEac) echo "${v:-false}" ;;
     *.show*) echo "${v:-true}" ;;
+    *.fullscreen) echo "${v:-false}" ;;
     colorful | borderless) echo "${v:-false}" ;;
     *) echo "$v" ;;
     esac
 }
 setting_set() {
     case $1 in
+    *.fullscreen) set_ "$1" "$2"; reconfigure ;;
     *.show*) set_ "$1" "$2"; live_config "org.nico.${1%%.*}" "${1#*.}" "$2" ;;
     colorful) set_ colorful "$2"; live_config 'org.nico.core(hud|bar)?' colorful "$2" ;;
     borderless) set_ borderless "$2"; live_config 'org.nico.core(hud)?' borderless "$2" ;;

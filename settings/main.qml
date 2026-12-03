@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Dialogs
 import QtQuick.Layouts
+import QtQuick.Window
 import org.kde.plasma.plasma5support as P5
 import "../ui"
 
@@ -9,8 +10,10 @@ import "../ui"
 QQC2.ApplicationWindow {
     id: root
     title: "Core Settings"
-    width: 1040
-    height: 680
+    width: Math.min(1400, Screen.desktopAvailableWidth - 80)
+    height: Math.min(920, Screen.desktopAvailableHeight - 80)
+    minimumWidth: 960
+    minimumHeight: 620
     visible: true
     color: Theme.bg
 
@@ -56,6 +59,20 @@ QQC2.ApplicationWindow {
                 return { key: f[0], type: t[0], min: +t[1], max: +t[2], step: +t[3], options: (t[1] || "").split(","), label: f[2], value: f[3] || "" };
             }) : [];
         });
+    }
+
+    // Los ajustes «Grupo · Nombre» se juntan por grupo; los interruptores van al final, en dos columnas.
+    readonly property var groups: {
+        const out = [], byName = {};
+        for (const it of items) {
+            const p = it.label.split(" · ");
+            const g = p.length > 1 ? p[0] : "General";
+            if (!byName[g]) out.push(byName[g] = { title: g, rows: [] });
+            byName[g].rows.push(Object.assign({}, it, { label: p[p.length - 1] }));
+        }
+        // sort() de QML no conserva el orden entre iguales.
+        out.forEach(g => g.rows = g.rows.filter(r => r.type !== "bool").concat(g.rows.filter(r => r.type === "bool")));
+        return out;
     }
 
     function save(key, value) {
@@ -130,6 +147,153 @@ QQC2.ApplicationWindow {
         Label { text: sl.value.toFixed(sl.decimals); font.pixelSize: 11 }
     }
 
+    // Un ajuste: nombre a la izquierda y su control a la derecha.
+    component SettingRow: Rectangle {
+        id: row
+        required property var modelData
+        readonly property bool toggle: modelData.type === "bool"
+        Layout.fillWidth: true
+        Layout.columnSpan: toggle ? 1 : 2
+        Layout.preferredWidth: 100
+        implicitHeight: Math.max(44, control.implicitHeight + 20)
+        color: Theme.shade(0.04)
+        border.color: Theme.shade(0.16)
+        radius: 6
+
+        RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: 14
+            anchors.rightMargin: 12
+            spacing: 16
+            Label {
+                Layout.fillWidth: row.toggle
+                Layout.preferredWidth: row.toggle ? 100 : 224
+                text: row.modelData.label
+                wrapMode: Text.WordWrap
+                font.pixelSize: 11
+            }
+            Loader {
+                id: control
+                readonly property bool stretches: ["choice", "text"].includes(row.modelData.type)
+                Layout.fillWidth: stretches
+                Layout.alignment: Qt.AlignVCenter | Qt.AlignLeft
+                enabled: root.busy === 0
+                sourceComponent: ({ color: colorField, bool: boolField, number: numberField, folder: folderField, font: fontField, choice: choiceField })[row.modelData.type] || textField
+            }
+            Item { visible: !row.toggle && !control.stretches; Layout.fillWidth: true }
+        }
+
+            Component {
+                id: colorField
+                RowLayout {
+                    spacing: 10
+                    Rectangle {
+                        implicitWidth: 34
+                        implicitHeight: 18
+                        color: row.modelData.value || "transparent"
+                        border.color: root.dim
+                    }
+                    Label { text: row.modelData.value || "—"; font.pixelSize: 11 }
+                    Chip {
+                        text: "Elegir"
+                        onClicked: {
+                            colorDialog.selectedColor = row.modelData.value || "#ffffff";
+                            colorDialog.onPicked = v => root.save(row.modelData.key, v);
+                            colorDialog.open();
+                        }
+                    }
+                }
+            }
+            Component {
+                id: boolField
+                RowLayout {
+                    spacing: 6
+                    Chip { text: "On"; active: row.modelData.value === "true"; onClicked: root.save(row.modelData.key, "true") }
+                    Chip { text: "Off"; active: row.modelData.value !== "true"; onClicked: root.save(row.modelData.key, "false") }
+                }
+            }
+            Component {
+                id: numberField
+                Slider {
+                    from: row.modelData.min
+                    to: row.modelData.max
+                    step: row.modelData.step
+                    value: +row.modelData.value
+                    onMoved: v => root.save(row.modelData.key, v)
+                }
+            }
+            Component {
+                id: folderField
+                RowLayout {
+                    spacing: 10
+                    Label { Layout.maximumWidth: 300; text: row.modelData.value || "Sin elegir"; font.capitalization: Font.MixedCase; font.pixelSize: 11 }
+                    Chip {
+                        text: "Elegir"
+                        onClicked: {
+                            folderDialog.onPicked = v => root.save(row.modelData.key, v);
+                            folderDialog.open();
+                        }
+                    }
+                }
+            }
+            Component {
+                id: choiceField
+                Loader {
+                    sourceComponent: row.modelData.options.length > 8 ? choiceList : choiceChips
+                }
+            }
+            Component {
+                id: choiceList
+                Select {
+                    model: row.modelData.options
+                    value: row.modelData.value
+                    onActivated: v => root.save(row.modelData.key, v)
+                }
+            }
+            Component {
+                id: choiceChips
+                Flow {
+                    width: row.width - 270
+                    spacing: 6
+                    Repeater {
+                        model: row.modelData.options
+                        delegate: Chip {
+                            required property string modelData
+                            text: modelData
+                            active: modelData === row.modelData.value
+                            onClicked: root.save(row.modelData.key, modelData)
+                        }
+                    }
+                }
+            }
+            Component {
+                id: fontField
+                RowLayout {
+                    spacing: 10
+                    Select {
+                        model: Qt.fontFamilies()
+                        value: row.modelData.value
+                        fontPreview: true
+                        onActivated: v => root.save(row.modelData.key, v)
+                    }
+                    Text {
+                        text: "Aa 12:34"
+                        color: root.ink
+                        font.family: row.modelData.value
+                        font.weight: row.modelData.value === "Doto" ? Font.Black : Font.Normal
+                        font.pixelSize: 16
+                    }
+                }
+            }
+            Component {
+                id: textField
+                Field {
+                    text: row.modelData.value
+                    onAccepted: root.save(row.modelData.key, text)
+                }
+            }
+    }
+
     // ---------- layout ----------
     Rectangle {
         anchors.fill: parent
@@ -172,12 +336,12 @@ QQC2.ApplicationWindow {
             RowLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                spacing: 40
+                spacing: 28
 
                 // ===== MÓDULOS =====
                 ColumnLayout {
-                    Layout.preferredWidth: 400
-                    Layout.maximumWidth: 400
+                    Layout.preferredWidth: 340
+                    Layout.maximumWidth: 340
                     Layout.fillHeight: true
                     spacing: 10
                     Tag { text: "Mod // " + modules.length }
@@ -188,7 +352,8 @@ QQC2.ApplicationWindow {
                             required property var modelData
                             readonly property bool selected: modelData.name === root.current
                             Layout.fillWidth: true
-                            implicitHeight: 52
+                            implicitHeight: 66
+                            radius: 6
                             color: selected ? Theme.shade(0.09) : "transparent"
                             border.color: selected ? root.dim : "transparent"
                             MouseArea {
@@ -208,6 +373,8 @@ QQC2.ApplicationWindow {
                                     Label {
                                         Layout.fillWidth: true
                                         text: modRow.modelData.desc
+                                        wrapMode: Text.WordWrap
+                                        maximumLineCount: 2
                                         color: root.dim
                                         font.pixelSize: 10
                                     }
@@ -234,18 +401,18 @@ QQC2.ApplicationWindow {
                     Tag { text: "Set // " + root.current }
 
                     Flickable {
+                        id: scroller
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         contentHeight: form.implicitHeight
                         clip: true
+                        boundsBehavior: Flickable.StopAtBounds
                         QQC2.ScrollBar.vertical: Scroll {}
 
-                        GridLayout {
+                        ColumnLayout {
                             id: form
-                            width: parent.width
-                            columns: 2
-                            columnSpacing: 20
-                            rowSpacing: 14
+                            width: scroller.width - 14
+                            spacing: 22
 
                             Label {
                                 visible: root.items.length === 0
@@ -254,124 +421,25 @@ QQC2.ApplicationWindow {
                             }
 
                             Repeater {
-                                model: root.items
-                                delegate: Label {
+                                model: root.groups
+                                delegate: ColumnLayout {
+                                    id: group
                                     required property var modelData
-                                    required property int index
-                                    Layout.row: index
-                                    Layout.column: 0
-                                    Layout.preferredWidth: 200
-                                    Layout.alignment: Qt.AlignTop
-                                    text: modelData.label
-                                    color: root.dim
-                                    font.pixelSize: 11
-                                }
-                            }
-                            Repeater {
-                                model: root.items
-                                delegate: Loader {
-                                    id: row
-                                    required property var modelData
-                                    required property int index
-                                    Layout.row: index
-                                    Layout.column: 1
-                                    Layout.fillWidth: ["choice", "text"].includes(modelData.type)
-                                    Layout.alignment: Qt.AlignLeft | Qt.AlignVCenter
-                                    enabled: busy === 0
-                                    sourceComponent: ({ color: colorField, bool: boolField, number: numberField, folder: folderField, font: fontField, choice: choiceField })[modelData.type] || textField
-
-                                    Component {
-                                        id: colorField
-                                        RowLayout {
-                                            spacing: 10
-                                            Rectangle {
-                                                implicitWidth: 34
-                                                implicitHeight: 18
-                                                color: row.modelData.value || "transparent"
-                                                border.color: root.dim
-                                            }
-                                            Label { text: row.modelData.value || "—"; font.pixelSize: 11 }
-                                            Chip {
-                                                text: "Elegir"
-                                                onClicked: {
-                                                    colorDialog.selectedColor = row.modelData.value || "#ffffff";
-                                                    colorDialog.onPicked = v => root.save(row.modelData.key, v);
-                                                    colorDialog.open();
-                                                }
-                                            }
-                                        }
+                                    Layout.fillWidth: true
+                                    spacing: 8
+                                    RowLayout {
+                                        spacing: 10
+                                        Label { text: group.modelData.title; font.pixelSize: 13 }
+                                        Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: root.rule }
                                     }
-                                    Component {
-                                        id: boolField
-                                        RowLayout {
-                                            spacing: 6
-                                            Chip { text: "On"; active: row.modelData.value === "true"; onClicked: root.save(row.modelData.key, "true") }
-                                            Chip { text: "Off"; active: row.modelData.value !== "true"; onClicked: root.save(row.modelData.key, "false") }
-                                        }
-                                    }
-                                    Component {
-                                        id: numberField
-                                        Slider {
-                                            from: row.modelData.min
-                                            to: row.modelData.max
-                                            step: row.modelData.step
-                                            value: +row.modelData.value
-                                            onMoved: v => root.save(row.modelData.key, v)
-                                        }
-                                    }
-                                    Component {
-                                        id: folderField
-                                        RowLayout {
-                                            spacing: 10
-                                            Label { Layout.maximumWidth: 300; text: row.modelData.value || "Sin elegir"; font.capitalization: Font.MixedCase; font.pixelSize: 11 }
-                                            Chip {
-                                                text: "Elegir"
-                                                onClicked: {
-                                                    folderDialog.onPicked = v => root.save(row.modelData.key, v);
-                                                    folderDialog.open();
-                                                }
-                                            }
-                                        }
-                                    }
-                                    Component {
-                                        id: choiceField
-                                        Flow {
-                                            spacing: 6
-                                            Repeater {
-                                                model: row.modelData.options
-                                                delegate: Chip {
-                                                    required property string modelData
-                                                    text: modelData
-                                                    active: modelData === row.modelData.value
-                                                    onClicked: root.save(row.modelData.key, modelData)
-                                                }
-                                            }
-                                        }
-                                    }
-                                    Component {
-                                        id: fontField
-                                        RowLayout {
-                                            spacing: 10
-                                            Select {
-                                                model: Qt.fontFamilies()
-                                                value: row.modelData.value
-                                                fontPreview: true
-                                                onActivated: v => root.save(row.modelData.key, v)
-                                            }
-                                            Text {
-                                                text: "Aa 12:34"
-                                                color: root.ink
-                                                font.family: row.modelData.value
-                                                font.weight: row.modelData.value === "Doto" ? Font.Black : Font.Normal
-                                                font.pixelSize: 16
-                                            }
-                                        }
-                                    }
-                                    Component {
-                                        id: textField
-                                        Field {
-                                            text: row.modelData.value
-                                            onAccepted: root.save(row.modelData.key, text)
+                                    GridLayout {
+                                        Layout.fillWidth: true
+                                        columns: 2
+                                        columnSpacing: 8
+                                        rowSpacing: 8
+                                        Repeater {
+                                            model: group.modelData.rows
+                                            delegate: SettingRow {}
                                         }
                                     }
                                 }
