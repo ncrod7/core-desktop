@@ -10,7 +10,7 @@ Escritorio KDE Plasma 6 monocromo, estilo HUD, empaquetado como tema modular: ca
 
 ![Core HUD](docs/hud.png)
 
-**Core Bar** (panel inferior): menú de aplicaciones propio, escritorios virtuales, ventanas abiertas (el título completo al pasar el ratón; clic derecho abre su menú: minimizar, maximizar, pantalla completa, mantener encima, mover, enviar a otro escritorio, cerrar…), medidores de CPU y RAM (al pulsarlos abren el monitor del sistema), volumen, red, Bluetooth (con «Añadir dispositivo») batería, portapapeles (texto e imágenes) y discos y dispositivos (montar, abrir, expulsar) con iconos de contorno en píxeles y desplegables propios, reloj en Doto con calendario y, en una flecha, el resto de la bandeja de Plasma.
+**Core Bar** (panel inferior): menú de aplicaciones propio, escritorios virtuales, ventanas abiertas (el título completo al pasar el ratón; clic derecho abre su menú: minimizar, maximizar, pantalla completa, mantener encima, mover, enviar a otro escritorio, cerrar…), medidores de CPU y RAM (al pulsarlos abren el monitor del sistema), volumen, red, Bluetooth (con «Añadir dispositivo»), batería, distribución de teclado (si tienes más de una: clic para elegir, rueda para cambiar), portapapeles (texto e imágenes) y discos y dispositivos (montar, abrir, expulsar) con iconos de contorno en píxeles y desplegables propios, reloj en Doto con calendario y, en una flecha, el resto de la bandeja de Plasma.
 
 ## Requisitos
 
@@ -45,7 +45,7 @@ Si la ventana no puede abrirse, usa ventanas de `kdialog` o la terminal.
 | Módulo | Qué incluye | Paquetes que instala |
 |---|---|---|
 | `look` | Esquema de color Core, estilo Darkly, tema de Plasma, iconos, cursor, fuentes JetBrainsMono Nerd Font y decoración Monochrome | `darkly-bin` (AUR), `breeze-icons`, `breeze-cursors`, `ttf-jetbrains-mono-nerd` |
-| `widgets` | Paneles y widgets: Core Bar, Core HUD y Core Dashboard, con la fuente Doto (OFL) | `jq`, `python`, `python-numpy`, `sqlite` |
+| `widgets` | Paneles y widgets: Core Bar, Core HUD y Core Dashboard, con la fuente Doto (OFL) | `jq`, `python`, `python-numpy`, `python-pillow`, `sqlite` |
 | `wallpaper` | Fondo animado Faulty Terminal en el escritorio y en la pantalla de bloqueo. Es opcional y no viene marcado: sin él el fondo es negro liso | — |
 | `lockscreen` | Pantalla de bloqueo con reloj de puntos (fuente Ndot) y rejilla animada que se ilumina bajo el ratón. Modifica el bloqueo de Plasma en `/usr/share`, así que pide contraseña de administrador; un hook de pacman lo vuelve a aplicar cuando se actualiza `plasma-desktop` | `python`, `otf-nothing-font-git` (AUR) |
 | `terminal` | Perfil de Konsole, fish, btop, fastfetch y starship | `konsole`, `fish`, `btop`, `fastfetch`, `atuin` |
@@ -89,6 +89,7 @@ core-ctl settings lockscreen  # ajustes de un módulo y su valor
 core-ctl set lockscreen gridColor '#15c3a7'
 core-ctl update               # actualiza el tema
 core-ctl capture              # copia tu escritorio actual al tema
+core-ctl uninstall            # lo quita todo y restaura tu configuración anterior
 ```
 
 ## Modos
@@ -106,7 +107,7 @@ core-ctl mode pixel night     # pixel con otro paisaje: dusk, night, sea, dune o
 | `core` | HUD monocromo con todos los paneles, mascotas y mapa de la bóveda | Barra recta a todo lo ancho; fondo del módulo `wallpaper` o negro |
 | `instrument` | Aparato de laboratorio: retícula de puntos, marcas de corte, cifras en Doto, barras por segmentos y un solo acento | Barra sin bordes, con medidores; negro |
 | `dots` | Matriz de puntos: reloj Ndot centrado, anillos y medidores de puntos, un punto rojo de firma (el acento si activas «Widgets en color») | Barra flotante con celdas redondas; negro |
-| `pixel` | Pixel art con aire, a lo Susan Kare: hora centrada sobre un paisaje, paneles de ventana clásica (esquinas escalonadas, sombra tramada), iconos del tiempo y del reproductor en píxeles | Barra flotante sin bordes; paisaje que sigue al sol |
+| `pixel` | Pixel art con aire, a lo Susan Kare: hora centrada sobre un paisaje, paneles de ventana clásica (esquinas escalonadas, sombra tramada), iconos del tiempo y del reproductor en píxeles y paneles alineados en una rejilla común de módulos | Barra flotante sin bordes; paisaje que sigue al sol |
 
 Los modos minimalistas no tienen animaciones en bucle: solo transiciones cortas cuando cambia un dato, y la vista `core` se destruye al salir de ella (sin sus temporizadores ni GIF). Los paisajes de `pixel` son originales (cielo tramado con Bayer, sol o luna y montañas por capas) y siguen al sol de tu ciudad: `tools/walls.py` calcula su altura y azimut, así que la luz cambia con la hora, el ocaso y la estación. El timer `core-pixel` lo lanza cada 10 min y solo repinta si la imagen cambiaría (de noche, nunca); se pinta a 480×270 y se amplía ×4 sin suavizado. Necesita `python-numpy` y `python-pillow`. Ndot viene con `lockscreen`; sin él, `dots` usa Doto.
 
@@ -146,6 +147,7 @@ core-ctl uninstall --deps     # lo mismo y borra los paquetes que instaló Core 
 - **Los widgets no aparecen o se ven mal colocados**: `core-ctl apply` los vuelve a aplicar. Si siguen igual, reinicia Plasma con `systemctl --user restart plasma-plasmashell`.
 - **El tiempo no carga**: comprueba la ciudad con `core-ctl city` y que tienes conexión.
 - **Una mascota no reacciona**: comprueba que el agente está abierto y que tienes `jq` (y `sqlite` para opencode). Los errores de los widgets salen en `journalctl --user -u plasma-plasmashell`.
+- **El fondo de `pixel` no cambia con la hora**: comprueba el timer con `systemctl --user list-timers core-pixel.timer`; `core-ctl mode pixel` lo vuelve a crear.
 - **`core-ctl: orden no encontrada`**: añade `~/.local/bin` a tu `PATH` (ver Instalación).
 - **`core-ctl update` se niega a actualizar**: la carpeta clonada tiene cambios locales. Guárdalos o descártalos con `git -C "$(core-ctl dir)" stash`.
 
@@ -181,7 +183,7 @@ setting_set() { …; }       # guarda $2 en $1 (ya validado por core-ctl)
 for t in tests/*.sh; do $t; done
 ```
 
-Prueban las copias de seguridad, el instalador, `core-ctl update`, el parche del bloqueo y los lectores de actividad de opencode y Codex, sin tocar tu escritorio.
+Prueban las copias de seguridad, el instalador, `core-ctl update`, los modos (incluido el cálculo del sol del fondo pixel), la pantalla completa por widget, el estado del sistema de Core Bar, el parche del bloqueo y los lectores de actividad de opencode y Codex, sin tocar tu escritorio.
 
 ## Créditos
 
