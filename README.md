@@ -109,6 +109,22 @@ core-ctl mode pixel night     # pixel con otro paisaje: dusk, night, sea, dune o
 | `dots` | Matriz de puntos: reloj Ndot centrado, anillos y medidores de puntos, un punto rojo de firma (el acento si activas «Widgets en color») | Barra flotante con celdas redondas; negro |
 | `pixel` | Pixel art con aire, a lo Susan Kare: hora centrada sobre un paisaje, paneles de ventana clásica (esquinas escalonadas, sombra tramada), iconos del tiempo y del reproductor en píxeles y paneles alineados en una rejilla común de módulos | Barra flotante sin bordes; paisaje que sigue al sol |
 
+**instrument** (Dashboard a la izquierda, HUD a la derecha):
+
+![Modo instrument](docs/mode-instrument.png)
+
+**dots**:
+
+![Modo dots](docs/mode-dots.png)
+
+**pixel**:
+
+![Modo pixel](docs/mode-pixel.png)
+
+El paisaje de `pixel` a lo largo del 21 de diciembre (arriba: madrugada, alba, mediodía, ocaso y anochecer) y del 21 de junio (abajo: alba, mañana, mediodía, ocaso y anochecer):
+
+![Fondo pixel según la hora y la estación](docs/pixel-sky.png)
+
 Los modos minimalistas no tienen animaciones en bucle: solo transiciones cortas cuando cambia un dato, y la vista `core` se destruye al salir de ella (sin sus temporizadores ni GIF). Los paisajes de `pixel` son originales (cielo tramado con Bayer, sol o luna y montañas por capas) y siguen al sol de tu ciudad: `tools/walls.py` calcula su altura y azimut, así que la luz cambia con la hora, el ocaso y la estación. El timer `core-pixel` lo lanza cada 10 min y solo repinta si la imagen cambiaría (de noche, nunca); se pinta a 480×270 y se amplía ×4 sin suavizado. Necesita `python-numpy` y `python-pillow`. Ndot viene con `lockscreen`; sin él, `dots` usa Doto.
 
 ## Mascotas del HUD
