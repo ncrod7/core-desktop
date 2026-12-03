@@ -333,8 +333,36 @@ PlasmoidItem {
     component Tag: Label {
         color: root.dim
         font.pixelSize: 11
-        Layout.preferredWidth: 56
-        Layout.alignment: Qt.AlignTop
+        leftPadding: 10
+        Rectangle { width: 4; height: 4; color: root.accent; anchors.verticalCenter: parent.verticalCenter }
+    }
+
+    component VRule: Rectangle {
+        Layout.fillHeight: true
+        implicitWidth: 1
+        color: root.rule
+    }
+    component Pixel: Text {
+        renderType: Text.CurveRendering
+        color: root.ink
+        font.family: "Doto"
+        font.weight: Font.Black
+        font.capitalization: Font.AllUppercase
+    }
+
+    // Cabecera de sección: marcador, número, nombre, línea hasta el borde y, a la derecha, lo que se le meta dentro.
+    component Head: RowLayout {
+        id: head
+        property string num
+        property string title
+        default property alias tools: headTools.data
+        Layout.fillWidth: true
+        spacing: 10
+        Rectangle { implicitWidth: 4; implicitHeight: 4; color: root.accent }
+        Label { text: head.num; color: root.dim; font.pixelSize: 10 }
+        Label { text: head.title; font.pixelSize: 11 }
+        Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: root.rule }
+        RowLayout { id: headTools; spacing: 8 }
     }
 
     component Rule: Rectangle {
@@ -350,11 +378,14 @@ PlasmoidItem {
         signal clicked()
         implicitWidth: chipLabel.implicitWidth + 16
         implicitHeight: 20
-        color: active ? root.accent : chipMouse.containsMouse ? root.ink : root.chip
+        readonly property bool filled: active || chipMouse.containsMouse
+        color: active ? root.accent : chipMouse.containsMouse ? root.ink : "transparent"
+        border.color: root.dim
+        border.width: filled ? 0 : 1
         Label {
             id: chipLabel
             anchors.centerIn: parent
-            color: root.bg
+            color: chipItem.filled ? root.bg : root.ink
             font.pixelSize: 10
         }
         MouseArea {
@@ -366,24 +397,28 @@ PlasmoidItem {
         }
     }
 
+    // Barra en segmentos cuadrados, como los píxeles de Doto.
     component Bar: RowLayout {
+        id: barItem
         property string label
         property real value
         property string extra: ""
         property int barWidth: 260
         property color fill: root.accent
+        readonly property int segments: Math.floor((barWidth + 2) / 6)
+        readonly property int lit: Math.round(Math.max(0, Math.min(1, value)) * segments)
         spacing: 14
-        Rectangle {
-            Layout.preferredWidth: barWidth
-            implicitHeight: 7
-            color: "transparent"
-            border.color: root.dim
-            border.width: 1
-            Rectangle {
-                width: parent.width * Math.max(0, Math.min(1, value))
-                height: parent.height
-                color: fill
-                Behavior on width { NumberAnimation { duration: 600; easing.type: Easing.OutCubic } }
+        Row {
+            Layout.preferredWidth: barItem.barWidth
+            spacing: 2
+            Repeater {
+                model: barItem.segments
+                delegate: Rectangle {
+                    required property int index
+                    width: 4
+                    height: 7
+                    color: index < barItem.lit ? barItem.fill : root.shade(0.16)
+                }
             }
         }
         Label {
@@ -396,6 +431,7 @@ PlasmoidItem {
         id: fieldItem
         property alias input: fieldInput
         property string placeholder
+        property string prefix: ""
         signal accepted()
         implicitHeight: 34
         color: "transparent"
@@ -404,7 +440,7 @@ PlasmoidItem {
         TextInput {
             id: fieldInput
             anchors.fill: parent
-            anchors.leftMargin: 10
+            anchors.leftMargin: fieldItem.prefix ? 32 : 10
             anchors.rightMargin: 10
             verticalAlignment: TextInput.AlignVCenter
             color: root.ink
@@ -421,6 +457,16 @@ PlasmoidItem {
                 visible: fieldInput.activeFocus
                 Timer { interval: 530; repeat: true; running: fieldInput.activeFocus; onRunningChanged: caret.opacity = 1; onTriggered: caret.opacity = 1 - caret.opacity }
             }
+        }
+        Text {
+            visible: fieldItem.prefix !== ""
+            anchors.left: parent.left
+            anchors.leftMargin: 12
+            anchors.verticalCenter: parent.verticalCenter
+            text: fieldItem.prefix
+            color: fieldInput.activeFocus ? root.accent : root.dim
+            font.family: root.mono
+            font.pixelSize: 13
         }
         Label {
             anchors.fill: fieldInput
@@ -516,6 +562,38 @@ PlasmoidItem {
         border.width: Plasmoid.configuration.borderless ? 0 : 1
         clip: true
 
+        // Decoración HUD del marco: esquinas y rótulos de borde, en el mismo espacio de diseño que el contenido.
+        Item {
+            width: frame.design.width
+            height: frame.design.height
+            transformOrigin: Item.TopLeft
+            scale: frame.fit
+            x: (frame.width - frame.design.width * frame.fit) / 2
+            y: (frame.height - frame.design.height * frame.fit) / 2
+            Label { x: 46; y: 9; text: "Core // dashboard"; color: root.dim; font.pixelSize: 9; font.letterSpacing: 2 }
+            Label {
+                anchors.right: parent.right
+                anchors.rightMargin: 46
+                y: 9
+                readonly property real lat: Number(root.cfg.latitude)
+                readonly property real lon: Number(root.cfg.longitude)
+                text: Math.abs(lat).toFixed(2) + "° " + (lat < 0 ? "S" : "N") + "  " + Math.abs(lon).toFixed(2) + "° " + (lon < 0 ? "W" : "E") + "  //  " + root.cfg.city
+                color: root.dim
+                font.pixelSize: 9
+                font.letterSpacing: 2
+            }
+            Label {
+                anchors.right: parent.right
+                anchors.rightMargin: 46
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: 6
+                text: Qt.formatDateTime(root.now, "yyyy-MM-dd'T'HH:mm:ss")
+                color: root.dim
+                font.pixelSize: 9
+                font.letterSpacing: 2
+            }
+        }
+
         RowLayout {
             id: content
             width: frame.design.width - 80
@@ -529,21 +607,14 @@ PlasmoidItem {
             Component.onCompleted: opacity = 1
             Behavior on opacity { NumberAnimation { duration: 900; easing.type: Easing.OutCubic } }
 
-            // ===== LEFT =====
+            // ===== IZQUIERDA =====
             ColumnLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.preferredWidth: 1
                 spacing: 12
 
-                Label {
-                    text: Qt.formatDate(root.now, "dd. MM. yy")
-                    font.pixelSize: 90
-                    font.family: "Doto"
-                    renderType: Text.CurveRendering
-                    font.weight: Font.Black
-                                        font.letterSpacing: 2
-                }
+                Pixel { text: Qt.formatDate(root.now, "dd. MM. yy"); font.pixelSize: 90; font.letterSpacing: 2 }
                 Bar { label: "Día"; value: root.dayProgress }
                 Bar { label: "Mes"; value: root.monthProgress }
                 Bar { label: "Año"; value: root.yearProgress }
@@ -558,33 +629,35 @@ PlasmoidItem {
                 Field {
                     id: search
                     Layout.fillWidth: true
-                    Layout.topMargin: 20
-                    implicitHeight: 40
-                    placeholder: "Escribe para buscar y pulsa enter..."
+                    Layout.topMargin: 22
+                    implicitHeight: 42
+                    prefix: "›"
+                    placeholder: "Busca en la web o escribe una URL y pulsa enter"
                     onAccepted: {
                         root.openTarget(input.text)
                         input.text = ""
                     }
                 }
 
-                Rule { Layout.topMargin: 20 }
-
+                // NOTE · TODO
                 RowLayout {
                     visible: root.cfg.showNotes
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 130
-                    Layout.maximumHeight: root.cfg.showFiles ? 130 : Infinity
+                    Layout.preferredHeight: 170
+                    Layout.maximumHeight: root.cfg.showFiles ? 170 : Infinity
                     Layout.fillHeight: !root.cfg.showFiles
-                    Layout.topMargin: 8
-                    spacing: 40
+                    Layout.topMargin: 22
+                    spacing: 32
 
-                    // NOTE
-                    RowLayout {
+                    ColumnLayout {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         Layout.preferredWidth: 1
-                        spacing: 8
-                        Tag { text: "Note" }
+                        spacing: 12
+                        Head {
+                            num: "01"; title: "Note"
+                            Label { text: noteArea.text.split(/\s+/).filter(w => w).length + " pal."; color: root.dim; font.pixelSize: 10 }
+                        }
                         QQC2.ScrollView {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
@@ -597,11 +670,15 @@ PlasmoidItem {
                                 wrapMode: TextEdit.Wrap
                                 selectionColor: root.ink
                                 selectedTextColor: root.bg
-                                placeholderText: "Escribe una nota. Se guarda sola."
-                                placeholderTextColor: root.dim
                                 background: null
                                 padding: 0
                                 onTextChanged: saveNote.restart()
+                                Label {
+                                    text: "Escribe una nota. Se guarda sola."
+                                    color: root.dim
+                                    font.pixelSize: 11
+                                    visible: noteArea.text.trim().length === 0 && !noteArea.activeFocus
+                                }
                                 Timer {
                                     id: saveNote
                                     interval: 800
@@ -611,60 +688,95 @@ PlasmoidItem {
                         }
                     }
 
-                    // TODO
-                    RowLayout {
+                    ColumnLayout {
+                        id: todoBox
+                        readonly property var todos: root.parsePairs(root.cfg.todos)
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         Layout.preferredWidth: 1
-                        spacing: 8
-                        Tag { text: "Todo" }
-                        ColumnLayout {
+                        spacing: 12
+                        Head {
+                            num: "02"; title: "Todo"
+                            Label {
+                                text: todoBox.todos.filter(t => t.a === "1").length + "/" + todoBox.todos.length
+                                color: root.dim
+                                font.pixelSize: 10
+                            }
+                        }
+                        Field {
+                            id: todoField
+                            Layout.fillWidth: true
+                            implicitHeight: 28
+                            prefix: "+"
+                            placeholder: "Nueva tarea y enter"
+                            onAccepted: { root.addTodo(input.text); input.text = "" }
+                        }
+                        ListView {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
-                            spacing: 8
-                            RowLayout {
-                                Layout.fillWidth: true
-                                spacing: 10
-                                Field {
-                                    id: todoField
-                                    Layout.fillWidth: true
-                                    implicitHeight: 24
-                                    border.width: 0
-                                    placeholder: "Nueva tarea"
-                                    onAccepted: { root.addTodo(input.text); input.text = "" }
-                                }
-                                Chip {
-                                    text: "Add"
-                                    onClicked: { root.addTodo(todoField.input.text); todoField.input.text = "" }
-                                }
-                            }
-                            ListView {
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
-                                clip: true
-                                spacing: 8
-                                model: root.parsePairs(root.cfg.todos)
-                                delegate: RowLayout {
-                                    required property var modelData
-                                    required property int index
-                                    width: ListView.view.width
+                            clip: true
+                            spacing: 4
+                            model: todoBox.todos
+                            QQC2.ScrollBar.vertical: Scroll {}
+                            delegate: Item {
+                                id: todoRow
+                                required property var modelData
+                                required property int index
+                                readonly property bool done: modelData.a === "1"
+                                width: ListView.view.width
+                                height: 22
+                                HoverHandler { id: todoHover }
+                                RowLayout {
+                                    anchors.fill: parent
+                                    anchors.rightMargin: 8
                                     spacing: 10
+                                    Rectangle {
+                                        implicitWidth: 10
+                                        implicitHeight: 10
+                                        color: todoRow.done ? root.accent : "transparent"
+                                        border.color: todoRow.done ? root.accent : root.dim
+                                        border.width: 1
+                                    }
                                     Text {
                                         Layout.fillWidth: true
-                                        text: modelData.b
-                                        color: modelData.a === "1" ? root.dim : root.ink
+                                        text: todoRow.modelData.b
+                                        color: todoRow.done ? root.dim : root.ink
                                         font.family: root.mono
                                         font.pixelSize: 12
-                                        font.strikeout: modelData.a === "1"
+                                        font.strikeout: todoRow.done
                                         elide: Text.ElideRight
-                                        MouseArea {
-                                            anchors.fill: parent
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked: root.toggleTodo(index)
-                                        }
                                     }
-                                    Chip { text: "Delete"; onClicked: root.removeAt("todos", index) }
                                 }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    anchors.rightMargin: 28
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: root.toggleTodo(todoRow.index)
+                                }
+                                Text {
+                                    anchors.right: parent.right
+                                    anchors.rightMargin: 8
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    visible: todoHover.hovered
+                                    text: "×"
+                                    color: delMouse.containsMouse ? root.alert : root.dim
+                                    font.family: root.mono
+                                    font.pixelSize: 15
+                                    MouseArea {
+                                        id: delMouse
+                                        anchors.fill: parent
+                                        anchors.margins: -6
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: root.removeAt("todos", todoRow.index)
+                                    }
+                                }
+                            }
+                            Label {
+                                visible: todoBox.todos.length === 0
+                                text: "Sin tareas"
+                                color: root.dim
+                                font.pixelSize: 11
                             }
                         }
                     }
@@ -672,102 +784,100 @@ PlasmoidItem {
 
                 Item { Layout.fillHeight: true; visible: !root.cfg.showFiles && !root.cfg.showNotes }
 
-                Rule { visible: root.cfg.showFiles }
-
                 // FILES
-                RowLayout {
+                ColumnLayout {
                     visible: root.cfg.showFiles
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    spacing: 8
-                    Tag { text: "Files" }
-                    ColumnLayout {
+                    Layout.topMargin: 10
+                    spacing: 10
+                    Head {
+                        num: "03"; title: "Files"
+                        Label {
+                            text: root.fileQuery.length >= 2 ? root.fileResults.length + " resultados" : folderModel.count + " elementos"
+                            color: root.dim
+                            font.pixelSize: 10
+                        }
+                    }
+                    RowLayout {
                         Layout.fillWidth: true
-                        Layout.fillHeight: true
                         spacing: 8
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: 8
-                            Chip { text: "Home"; onClicked: { root.filesFolder = root.homeUrl; fileSearch.input.text = "" } }
-                            Chip {
-                                text: "\uf062 Up"
-                                onClicked: {
-                                    if (root.localPath(root.filesFolder) !== "/") {
-                                        root.filesFolder = folderModel.parentFolder
-                                        fileSearch.input.text = ""
-                                    }
+                        Chip { text: "Home"; onClicked: { root.filesFolder = root.homeUrl; fileSearch.input.text = "" } }
+                        Chip {
+                            text: " Up"
+                            onClicked: {
+                                if (root.localPath(root.filesFolder) !== "/") {
+                                    root.filesFolder = folderModel.parentFolder
+                                    fileSearch.input.text = ""
                                 }
                             }
-                            Label {
-                                Layout.fillWidth: true
-                                text: root.prettyPath(root.filesFolder)
-                                font.capitalization: Font.MixedCase
-                                elide: Text.ElideLeft
-                            }
-                            Label {
-                                text: root.fileQuery.length >= 2 ? root.fileResults.length + " resultados" : folderModel.count + " elementos"
-                                color: root.dim
-                                font.pixelSize: 10
-                            }
-                            Chip { text: "Dolphin"; onClicked: Qt.openUrlExternally(root.filesFolder) }
                         }
-                        Field {
-                            id: fileSearch
+                        Label {
                             Layout.fillWidth: true
-                            implicitHeight: 28
-                            placeholder: "Buscar en esta carpeta y subcarpetas..."
-                            onAccepted: {
-                                if (root.fileResults.length > 0)
-                                    root.openEntry(root.fileResults[0].path, root.fileResults[0].isDir)
-                            }
-                            Timer {
-                                id: findDebounce
-                                interval: 250
-                                onTriggered: root.searchFiles(fileSearch.input.text)
-                            }
-                            Connections {
-                                target: fileSearch.input
-                                function onTextChanged() { findDebounce.restart() }
-                            }
+                            Layout.leftMargin: 6
+                            text: root.prettyPath(root.filesFolder)
+                            font.capitalization: Font.MixedCase
+                            elide: Text.ElideLeft
                         }
-                        ListView {
-                            Layout.fillWidth: true
-                            Layout.fillHeight: true
-                            clip: true
-                            visible: root.fileQuery.length < 2
-                            model: folderModel
-                            QQC2.ScrollBar.vertical: Scroll {}
-                            delegate: FileRow {
-                                required property string fileName
-                                required property string filePath
-                                required property bool fileIsDir
-                                required property var fileSize
-                                required property date fileModified
-                                name: fileName
-                                isDir: fileIsDir
-                                meta: (fileIsDir ? "dir" : root.human(fileSize)) + "   " + Qt.formatDate(fileModified, "dd.MM.yy")
-                                onActivated: root.openEntry(filePath, fileIsDir)
-                            }
+                        Chip { text: "Dolphin"; onClicked: Qt.openUrlExternally(root.filesFolder) }
+                    }
+                    Field {
+                        id: fileSearch
+                        Layout.fillWidth: true
+                        implicitHeight: 28
+                        prefix: ""
+                        placeholder: "Buscar en esta carpeta y subcarpetas..."
+                        onAccepted: {
+                            if (root.fileResults.length > 0)
+                                root.openEntry(root.fileResults[0].path, root.fileResults[0].isDir)
                         }
-                        ListView {
-                            Layout.fillWidth: true
-                            Layout.fillHeight: true
-                            clip: true
-                            visible: root.fileQuery.length >= 2
-                            model: root.fileResults
-                            QQC2.ScrollBar.vertical: Scroll {}
-                            delegate: FileRow {
-                                required property var modelData
-                                name: modelData.name
-                                isDir: modelData.isDir
-                                meta: modelData.dir
-                                onActivated: root.openEntry(modelData.path, modelData.isDir)
-                            }
+                        Timer {
+                            id: findDebounce
+                            interval: 250
+                            onTriggered: root.searchFiles(fileSearch.input.text)
+                        }
+                        Connections {
+                            target: fileSearch.input
+                            function onTextChanged() { findDebounce.restart() }
+                        }
+                    }
+                    ListView {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        clip: true
+                        visible: root.fileQuery.length < 2
+                        model: folderModel
+                        QQC2.ScrollBar.vertical: Scroll {}
+                        delegate: FileRow {
+                            required property string fileName
+                            required property string filePath
+                            required property bool fileIsDir
+                            required property var fileSize
+                            required property date fileModified
+                            name: fileName
+                            isDir: fileIsDir
+                            meta: (fileIsDir ? "dir" : root.human(fileSize)) + "   " + Qt.formatDate(fileModified, "dd.MM.yy")
+                            onActivated: root.openEntry(filePath, fileIsDir)
+                        }
+                    }
+                    ListView {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        clip: true
+                        visible: root.fileQuery.length >= 2
+                        model: root.fileResults
+                        QQC2.ScrollBar.vertical: Scroll {}
+                        delegate: FileRow {
+                            required property var modelData
+                            name: modelData.name
+                            isDir: modelData.isDir
+                            meta: modelData.dir
+                            onActivated: root.openEntry(modelData.path, modelData.isDir)
                         }
                     }
                 }
 
-                Rule {}
+                Rule { Layout.topMargin: 6 }
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 12
@@ -784,7 +894,7 @@ PlasmoidItem {
                 }
             }
 
-            // ===== RIGHT =====
+            // ===== DERECHA =====
             ColumnLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
@@ -793,24 +903,14 @@ PlasmoidItem {
 
                 RowLayout {
                     Layout.fillWidth: true
-                    Label {
-                        text: root.now.toLocaleDateString(Qt.locale(), "dddd")
-                        font.pixelSize: 90
-                        font.family: "Doto"
-                        renderType: Text.CurveRendering
-                        font.weight: Font.Black
-                                                font.letterSpacing: 2
-                    }
+                    Pixel { text: root.now.toLocaleDateString(Qt.locale(), "dddd"); font.pixelSize: 90; font.letterSpacing: 2 }
                     Item { Layout.fillWidth: true }
-                    Label {
+                    Pixel {
                         Layout.alignment: Qt.AlignBottom
                         Layout.bottomMargin: 12
                         text: Qt.formatTime(root.now, "HH:mm:ss")
                         font.pixelSize: 36
-                        font.family: "Doto"
-                        renderType: Text.CurveRendering
-                        font.weight: Font.Black
-                                                font.letterSpacing: 3
+                        font.letterSpacing: 3
                     }
                 }
 
@@ -838,13 +938,43 @@ PlasmoidItem {
                     }
                 }
 
-                // PRI
-                RowLayout {
+                // LINKS
+                ColumnLayout {
                     visible: root.cfg.showLinks
                     Layout.fillWidth: true
-                    Layout.topMargin: 36
-                    spacing: 8
-                    Tag { text: "Pri"; Layout.alignment: Qt.AlignVCenter }
+                    Layout.topMargin: 22
+                    spacing: 14
+                    Head {
+                        num: "04"; title: "Links"
+                        Chip { text: "Add"; active: root.addingLink; onClicked: { root.addingLink = !root.addingLink; root.editLinks = false } }
+                        Chip { text: root.editLinks ? "Done" : "Edit"; active: root.editLinks; onClicked: { root.editLinks = !root.editLinks; root.addingLink = false } }
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        visible: root.addingLink
+                        spacing: 10
+                        Field { id: linkName; Layout.preferredWidth: 160; implicitHeight: 26; placeholder: "Nombre" }
+                        Field {
+                            id: linkUrl
+                            Layout.fillWidth: true
+                            implicitHeight: 26
+                            placeholder: "URL"
+                            onAccepted: saveLink.clicked()
+                        }
+                        Chip { text: "Pri"; active: root.addToPri; onClicked: root.addToPri = true }
+                        Chip { text: "Sec"; active: !root.addToPri; onClicked: root.addToPri = false }
+                        Chip {
+                            id: saveLink
+                            text: "Save"
+                            onClicked: {
+                                if (root.addLink(linkName.input.text, linkUrl.input.text)) {
+                                    linkName.input.text = ""
+                                    linkUrl.input.text = ""
+                                    root.addingLink = false
+                                }
+                            }
+                        }
+                    }
                     Flow {
                         id: priFlow
                         Layout.fillWidth: true
@@ -854,8 +984,8 @@ PlasmoidItem {
                             delegate: Rectangle {
                                 required property var modelData
                                 required property int index
-                                width: Math.max(96, (priFlow.width - 5 * priFlow.spacing) / 6)
-                                height: 36
+                                width: Math.max(96, Math.floor((priFlow.width - 5 * priFlow.spacing) / 6))
+                                height: 38
                                 color: priMouse.containsMouse ? root.ink : "transparent"
                                 border.color: root.editLinks ? root.alert : root.ink
                                 border.width: 1
@@ -877,17 +1007,9 @@ PlasmoidItem {
                             }
                         }
                     }
-                }
-
-                // SEC
-                RowLayout {
-                    visible: root.cfg.showLinks
-                    Layout.fillWidth: true
-                    Layout.topMargin: 24
-                    spacing: 8
-                    Tag { text: "Sec" }
                     GridLayout {
                         Layout.fillWidth: true
+                        Layout.topMargin: 4
                         columns: 6
                         rowSpacing: 10
                         columnSpacing: 12
@@ -898,8 +1020,9 @@ PlasmoidItem {
                                 required property int index
                                 Layout.fillWidth: true
                                 Layout.preferredWidth: 1
+                                horizontalAlignment: Text.AlignHCenter
                                 text: (root.editLinks ? "× " : "") + modelData.a
-                                color: root.editLinks ? root.alert : root.ink
+                                color: root.editLinks ? root.alert : secMouse.containsMouse ? root.ink : root.shade(0.72)
                                 font.family: root.mono
                                 font.pixelSize: 12
                                 font.underline: secMouse.containsMouse
@@ -917,12 +1040,15 @@ PlasmoidItem {
                 }
 
                 // SYS
-                RowLayout {
+                ColumnLayout {
                     visible: root.cfg.showSys
                     Layout.fillWidth: true
-                    Layout.topMargin: 24
-                    spacing: 8
-                    Tag { text: "Sys" }
+                    Layout.topMargin: 18
+                    spacing: 12
+                    Head {
+                        num: "05"; title: "Sys"
+                        Label { text: "Uptime " + root.uptimeText; color: root.dim; font.pixelSize: 10 }
+                    }
                     GridLayout {
                         columns: 2
                         rowSpacing: 8
@@ -930,23 +1056,25 @@ PlasmoidItem {
                         Bar { label: "Cpu"; value: root.cpu; fill: root.level(root.cpu); barWidth: 180 }
                         Bar { label: "Ram"; value: root.mem; fill: root.level(root.mem); extra: root.memText; barWidth: 180 }
                         Bar { label: "Disk"; value: root.disk; fill: root.level(root.disk); extra: root.diskText; barWidth: 180 }
-                        Label { text: "Uptime " + root.uptimeText; font.pixelSize: 11 }
                     }
                 }
 
                 // MAP (Obsidian graph)
-                RowLayout {
+                ColumnLayout {
                     visible: root.cfg.showMap
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    Layout.topMargin: 16
-                    spacing: 8
-                    ColumnLayout {
-                        Layout.preferredWidth: 56
-                        Layout.fillHeight: true
-                        spacing: 6
-                        Tag { text: "Map" }
-                        Item { Layout.fillHeight: true }
+                    Layout.topMargin: 18
+                    spacing: 10
+                    Head {
+                        num: "06"; title: "Map"
+                        Label {
+                            text: root.graph.nodes.length + " notas · " + root.graph.edges.length + " enlaces"
+                            color: root.dim
+                            font.pixelSize: 10
+                        }
+                        Chip { text: "Color"; active: root.graphColor; onClicked: root.graphColor = !root.graphColor }
+                        Chip { text: "Obsidian"; onClicked: Qt.openUrlExternally("obsidian://open?vault=" + encodeURIComponent(root.cfg.vaultName)) }
                     }
                     Item {
                         id: mapBox
@@ -955,168 +1083,124 @@ PlasmoidItem {
                         property int hovered: -1
                         property real t: 0
                         readonly property int padX: 20
-                        readonly property int padTop: 40
+                        readonly property int padTop: 14
                         readonly property int padBottom: 14
-
-                        onWidthChanged: aspectDebounce.restart()
-                        onHeightChanged: aspectDebounce.restart()
-                        Timer {
-                            id: aspectDebounce
-                            interval: 400
-                            onTriggered: {
-                                const h = mapBox.height - mapBox.padTop - mapBox.padBottom
-                                if (h > 40)
-                                    root.mapAspect = Math.round((mapBox.width - 2 * mapBox.padX) / h * 10) / 10
-                            }
-                        }
-
-                        function pointOf(i) {
-                            const n = root.graph.nodes[i]
-                            const drift = 1.4
-                            return {
-                                x: padX + n.x * (width - 2 * padX) + Math.sin(t + root.graph.phase[i]) * drift,
-                                y: padTop + n.y * (height - padTop - padBottom) + Math.cos(t * 0.8 + root.graph.phase[i]) * drift
-                            }
-                        }
-                        function radiusOf(i) { return 1.8 + Math.sqrt(root.graph.nodes[i].deg) * 1.3 }
-
-                        Timer {
-                            interval: 50; repeat: true
-                            running: mapBox.visible && root.graph.nodes.length > 0
-                            onTriggered: { mapBox.t += 0.03; mapCanvas.requestPaint() }
-                        }
-
-                        Canvas {
-                            // Repinta si cambia el esquema de color.
-                            readonly property string scheme: "" + root.ink + root.bg + root.accent
-                            onSchemeChanged: requestPaint()
-                            id: mapCanvas
-                            anchors.fill: parent
-                            onPaint: {
-                                const ctx = getContext("2d")
-                                ctx.reset()
-                                const g = root.graph
-                                if (!g.nodes.length)
-                                    return
-                                const h = mapBox.hovered
-                                const near = h >= 0 ? new Set(g.neighbors[h].concat([h])) : null
-                                const pts = g.nodes.map((_, i) => mapBox.pointOf(i))
-
-                                ctx.lineWidth = 1
-                                g.edges.forEach(e => {
-                                    const lit = near && (e[0] === h || e[1] === h)
-                                    ctx.strokeStyle = lit ? "rgba(230,230,230,0.9)" : (near ? "rgba(120,120,120,0.12)" : "rgba(150,150,150,0.28)")
-                                    ctx.beginPath()
-                                    ctx.moveTo(pts[e[0]].x, pts[e[0]].y)
-                                    ctx.lineTo(pts[e[1]].x, pts[e[1]].y)
-                                    ctx.stroke()
-                                })
-                                g.nodes.forEach((n, i) => {
-                                    const r = mapBox.radiusOf(i) + (i === h ? 2 : 0)
-                                    let c = root.graphColor && n.color ? n.color : (n.deg >= 8 ? String(root.ink) : (n.deg ? String(root.chip) : String(root.shade(0.39))))
-                                    ctx.globalAlpha = near && !near.has(i) ? 0.18 : 1
-                                    ctx.fillStyle = c
-                                    ctx.beginPath()
-                                    ctx.arc(pts[i].x, pts[i].y, r, 0, 2 * Math.PI)
-                                    ctx.fill()
-                                    if (i === h) {
-                                        ctx.strokeStyle = String(root.ink)
-                                        ctx.beginPath()
-                                        ctx.arc(pts[i].x, pts[i].y, r + 4, 0, 2 * Math.PI)
-                                        ctx.stroke()
+                                onWidthChanged: aspectDebounce.restart()
+                                onHeightChanged: aspectDebounce.restart()
+                                Timer {
+                                    id: aspectDebounce
+                                    interval: 400
+                                    onTriggered: {
+                                        const h = mapBox.height - mapBox.padTop - mapBox.padBottom
+                                        if (h > 40)
+                                            root.mapAspect = Math.round((mapBox.width - 2 * mapBox.padX) / h * 10) / 10
                                     }
-                                })
-                                ctx.globalAlpha = 1
-                                ctx.font = "11px '" + root.mono + "'"
-                                ctx.textBaseline = "middle"
-                                const orphanCount = g.nodes.filter(n => !n.deg).length
-                                if (orphanCount) {
-                                    ctx.fillStyle = String(root.shade(0.39))
-                                    ctx.fillText("SIN ENLACES (" + orphanCount + ")", mapBox.padX + 0.25 * (width - 2 * mapBox.padX) + 14, height - mapBox.padBottom)
                                 }
-                                const labelled = h >= 0 ? [h] : g.nodes.map((n, i) => i).filter(i => g.nodes[i].deg >= 8)
-                                labelled.forEach(i => {
-                                    const label = g.nodes[i].name.toUpperCase()
-                                    const w = ctx.measureText(label).width
-                                    let lx = pts[i].x + 10
-                                    if (lx + w + 8 > width)
-                                        lx = pts[i].x - 10 - w
-                                    ctx.fillStyle = i === h ? String(root.ink) : "rgba(" + [root.bg.r, root.bg.g, root.bg.b].map(v => Math.round(v * 255)) + ",0.75)"
-                                    ctx.fillRect(lx - 4, pts[i].y - 9, w + 8, 18)
-                                    ctx.fillStyle = i === h ? String(root.bg) : String(root.shade(0.67))
-                                    ctx.fillText(label, lx, pts[i].y)
-                                })
-                            }
-                        }
 
-                        MouseArea {
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: mapBox.hovered >= 0 ? Qt.PointingHandCursor : Qt.ArrowCursor
-                            onPositionChanged: mouse => {
-                                let best = -1, bestD = 14 * 14
-                                for (let i = 0; i < root.graph.nodes.length; i++) {
-                                    const p = mapBox.pointOf(i)
-                                    const d = (p.x - mouse.x) ** 2 + (p.y - mouse.y) ** 2
-                                    if (d < bestD) { bestD = d; best = i }
+                                function pointOf(i) {
+                                    const n = root.graph.nodes[i]
+                                    const drift = 1.4
+                                    return {
+                                        x: padX + n.x * (width - 2 * padX) + Math.sin(t + root.graph.phase[i]) * drift,
+                                        y: padTop + n.y * (height - padTop - padBottom) + Math.cos(t * 0.8 + root.graph.phase[i]) * drift
+                                    }
                                 }
-                                mapBox.hovered = best
-                            }
-                            onExited: mapBox.hovered = -1
-                            onClicked: if (mapBox.hovered >= 0) root.openNote(root.graph.nodes[mapBox.hovered].path)
-                        }
+                                function radiusOf(i) { return 1.8 + Math.sqrt(root.graph.nodes[i].deg) * 1.3 }
 
-                        RowLayout {
-                            anchors.top: parent.top
-                            anchors.right: parent.right
-                            spacing: 8
-                            Label {
-                                text: root.graph.nodes.length + " notas · " + root.graph.edges.length + " enlaces"
-                                color: root.dim
-                                font.pixelSize: 10
-                            }
-                            Chip { text: "Color"; active: root.graphColor; onClicked: root.graphColor = !root.graphColor }
-                            Chip { text: "Obsidian"; onClicked: Qt.openUrlExternally("obsidian://open?vault=" + encodeURIComponent(root.cfg.vaultName)) }
-                        }
+                                Timer {
+                                    interval: 50; repeat: true
+                                    running: mapBox.visible && root.graph.nodes.length > 0
+                                    onTriggered: { mapBox.t += 0.03; mapCanvas.requestPaint() }
+                                }
+
+                                Canvas {
+                                    // Repinta si cambia el esquema de color.
+                                    readonly property string scheme: "" + root.ink + root.bg + root.accent
+                                    onSchemeChanged: requestPaint()
+                                    id: mapCanvas
+                                    anchors.fill: parent
+                                    onPaint: {
+                                        const ctx = getContext("2d")
+                                        ctx.reset()
+                                        const g = root.graph
+                                        if (!g.nodes.length)
+                                            return
+                                        const h = mapBox.hovered
+                                        const near = h >= 0 ? new Set(g.neighbors[h].concat([h])) : null
+                                        const pts = g.nodes.map((_, i) => mapBox.pointOf(i))
+
+                                        ctx.lineWidth = 1
+                                        g.edges.forEach(e => {
+                                            const lit = near && (e[0] === h || e[1] === h)
+                                            ctx.strokeStyle = lit ? "rgba(230,230,230,0.9)" : (near ? "rgba(120,120,120,0.12)" : "rgba(150,150,150,0.28)")
+                                            ctx.beginPath()
+                                            ctx.moveTo(pts[e[0]].x, pts[e[0]].y)
+                                            ctx.lineTo(pts[e[1]].x, pts[e[1]].y)
+                                            ctx.stroke()
+                                        })
+                                        g.nodes.forEach((n, i) => {
+                                            const r = mapBox.radiusOf(i) + (i === h ? 2 : 0)
+                                            let c = root.graphColor && n.color ? n.color : (n.deg >= 8 ? String(root.ink) : (n.deg ? String(root.chip) : String(root.shade(0.39))))
+                                            ctx.globalAlpha = near && !near.has(i) ? 0.18 : 1
+                                            ctx.fillStyle = c
+                                            ctx.beginPath()
+                                            ctx.arc(pts[i].x, pts[i].y, r, 0, 2 * Math.PI)
+                                            ctx.fill()
+                                            if (i === h) {
+                                                ctx.strokeStyle = String(root.ink)
+                                                ctx.beginPath()
+                                                ctx.arc(pts[i].x, pts[i].y, r + 4, 0, 2 * Math.PI)
+                                                ctx.stroke()
+                                            }
+                                        })
+                                        ctx.globalAlpha = 1
+                                        ctx.font = "11px '" + root.mono + "'"
+                                        ctx.textBaseline = "middle"
+                                        const orphanCount = g.nodes.filter(n => !n.deg).length
+                                        if (orphanCount) {
+                                            ctx.fillStyle = String(root.shade(0.39))
+                                            ctx.fillText("SIN ENLACES (" + orphanCount + ")", mapBox.padX + 0.25 * (width - 2 * mapBox.padX) + 14, height - mapBox.padBottom)
+                                        }
+                                        const labelled = h >= 0 ? [h] : g.nodes.map((n, i) => i).filter(i => g.nodes[i].deg >= 8)
+                                        labelled.forEach(i => {
+                                            const label = g.nodes[i].name.toUpperCase()
+                                            const w = ctx.measureText(label).width
+                                            let lx = pts[i].x + 10
+                                            if (lx + w + 8 > width)
+                                                lx = pts[i].x - 10 - w
+                                            ctx.fillStyle = i === h ? String(root.ink) : "rgba(" + [root.bg.r, root.bg.g, root.bg.b].map(v => Math.round(v * 255)) + ",0.75)"
+                                            ctx.fillRect(lx - 4, pts[i].y - 9, w + 8, 18)
+                                            ctx.fillStyle = i === h ? String(root.bg) : String(root.shade(0.67))
+                                            ctx.fillText(label, lx, pts[i].y)
+                                        })
+                                    }
+                                }
+
+                                MouseArea {
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: mapBox.hovered >= 0 ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                    onPositionChanged: mouse => {
+                                        let best = -1, bestD = 14 * 14
+                                        for (let i = 0; i < root.graph.nodes.length; i++) {
+                                            const p = mapBox.pointOf(i)
+                                            const d = (p.x - mouse.x) ** 2 + (p.y - mouse.y) ** 2
+                                            if (d < bestD) { bestD = d; best = i }
+                                        }
+                                        mapBox.hovered = best
+                                    }
+                                    onExited: mapBox.hovered = -1
+                                    onClicked: if (mapBox.hovered >= 0) root.openNote(root.graph.nodes[mapBox.hovered].path)
+                                }
                     }
                 }
 
                 Item { Layout.fillHeight: true; visible: !root.cfg.showMap }
 
-                // add-link form
-                RowLayout {
-                    Layout.fillWidth: true
-                    visible: root.addingLink
-                    spacing: 10
-                    Field { id: linkName; Layout.preferredWidth: 160; implicitHeight: 24; placeholder: "Nombre" }
-                    Field {
-                        id: linkUrl
-                        Layout.fillWidth: true
-                        implicitHeight: 24
-                        placeholder: "URL"
-                        onAccepted: saveLink.clicked()
-                    }
-                    Chip { text: "Pri"; active: root.addToPri; onClicked: root.addToPri = true }
-                    Chip { text: "Sec"; active: !root.addToPri; onClicked: root.addToPri = false }
-                    Chip {
-                        id: saveLink
-                        text: "Save"
-                        onClicked: {
-                            if (root.addLink(linkName.input.text, linkUrl.input.text)) {
-                                linkName.input.text = ""
-                                linkUrl.input.text = ""
-                                root.addingLink = false
-                            }
-                        }
-                    }
-                }
-
-                Rule {}
+                Rule { Layout.topMargin: 6 }
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 12
-                    Chip { visible: root.cfg.showLinks; text: "Add link"; active: root.addingLink; onClicked: { root.addingLink = !root.addingLink; root.editLinks = false } }
-                    Chip { visible: root.cfg.showLinks; text: root.editLinks ? "Done" : "Edit links"; active: root.editLinks; onClicked: { root.editLinks = !root.editLinks; root.addingLink = false } }
                     Item { Layout.fillWidth: true }
                     Ring {}
                     Label { text: "Sys online"; color: root.dim; font.pixelSize: 10 }

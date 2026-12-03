@@ -244,6 +244,8 @@ ColumnLayout {
         font.letterSpacing: 1
         font.capitalization: Font.AllUppercase
         Layout.alignment: Qt.AlignLeft
+        leftPadding: 10
+        Rectangle { width: 4; height: 4; color: m.accent; anchors.verticalCenter: parent.verticalCenter }
     }
     AnimatedImage {
         Layout.alignment: Qt.AlignHCenter

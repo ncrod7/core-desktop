@@ -86,7 +86,8 @@ PlasmoidItem {
             cells.push({
                 day: n >= 1 && n <= days ? n : 0,
                 weekend: i % 7 >= 5,
-                today: calOffset === 0 && n === now.getDate()
+                today: calOffset === 0 && n === now.getDate(),
+                past: calOffset < 0 || (calOffset === 0 && n < now.getDate())
             })
         }
         return cells
@@ -284,8 +285,11 @@ PlasmoidItem {
         font.capitalization: Font.AllUppercase
     }
     component Tag: Label {
+        property bool marker: true
         color: root.dim
         font.pixelSize: 11
+        leftPadding: marker ? 10 : 0
+        Rectangle { visible: parent.marker; width: 4; height: 4; color: root.accent; anchors.verticalCenter: parent.verticalCenter }
     }
     component Rule: Rectangle {
         Layout.fillWidth: true
@@ -304,11 +308,14 @@ PlasmoidItem {
         signal clicked()
         implicitWidth: chipLabel.implicitWidth + 16
         implicitHeight: 20
-        color: active ? root.accent : chipMouse.containsMouse ? root.ink : root.chip
+        readonly property bool filled: active || chipMouse.containsMouse
+        color: active ? root.accent : chipMouse.containsMouse ? root.ink : "transparent"
+        border.color: root.dim
+        border.width: filled ? 0 : 1
         Label {
             id: chipLabel
             anchors.centerIn: parent
-            color: root.bg
+            color: chipItem.filled ? root.bg : root.ink
             font.pixelSize: 10
         }
         MouseArea {
@@ -319,22 +326,26 @@ PlasmoidItem {
             onClicked: chipItem.clicked()
         }
     }
+    // Barra en segmentos cuadrados, como los píxeles de Doto.
     component Bar: RowLayout {
+        id: barItem
         property string label
         property real value
         property int barWidth: 260
+        readonly property int segments: Math.floor((barWidth + 2) / 6)
+        readonly property int lit: Math.round(Math.max(0, Math.min(1, value)) * segments)
         spacing: 14
-        Rectangle {
-            Layout.preferredWidth: barWidth
-            implicitHeight: 7
-            color: "transparent"
-            border.color: root.dim
-            border.width: 1
-            Rectangle {
-                width: parent.width * Math.max(0, Math.min(1, value))
-                height: parent.height
-                color: root.accent
-                Behavior on width { NumberAnimation { duration: 600; easing.type: Easing.OutCubic } }
+        Row {
+            Layout.preferredWidth: barItem.barWidth
+            spacing: 2
+            Repeater {
+                model: barItem.segments
+                delegate: Rectangle {
+                    required property int index
+                    width: 4
+                    height: 7
+                    color: index < barItem.lit ? root.accent : root.shade(0.16)
+                }
             }
         }
         Label { text: label + " " + Math.round(value * 100) + "%"; font.pixelSize: 11 }
@@ -527,13 +538,11 @@ PlasmoidItem {
                                 required property var modelData
                                 Layout.fillWidth: true
                                 Layout.fillHeight: true
-                                color: modelData.today ? root.accent : "transparent"
-                                border.width: modelData.day && !modelData.today ? 1 : 0
-                                border.color: root.shade(0.13)
+                                color: modelData.today ? root.accent : modelData.day ? root.shade(0.07) : "transparent"
                                 Text {
                                     anchors.centerIn: parent
                                     text: modelData.day || ""
-                                    color: modelData.today ? root.bg : (modelData.weekend ? root.dim : root.ink)
+                                    color: modelData.today ? root.bg : modelData.past ? root.shade(0.3) : modelData.weekend ? root.dim : root.ink
                                     font.family: root.mono
                                     font.pixelSize: 13
                                 }
@@ -556,7 +565,7 @@ PlasmoidItem {
                         Tag { text: "Sys" }
                         Item { Layout.fillWidth: true }
                         Ring { implicitWidth: 14; implicitHeight: 14; value: 0.28; lineWidth: 1.5; spin: true }
-                        Tag { text: "Live" }
+                        Tag { text: "Live"; marker: false }
                     }
                     RowLayout {
                         Layout.fillWidth: true
@@ -600,11 +609,13 @@ PlasmoidItem {
                         Rectangle {
                             implicitWidth: 72
                             implicitHeight: 72
-                            color: root.chip
+                            color: "transparent"
+                            border.color: root.dim
+                            border.width: 1
                             Text {
                                 anchors.centerIn: parent
                                 text: root.wGlyph
-                                color: root.bg
+                                color: root.ink
                                 font.family: root.mono
                                 font.pixelSize: 40
                             }
@@ -700,12 +711,12 @@ PlasmoidItem {
                             Rectangle {
                                 implicitWidth: 76
                                 implicitHeight: 76
-                                color: root.chip
+                                color: "transparent"
                                 Text {
                                     anchors.centerIn: parent
                                     visible: art.status !== Image.Ready
                                     text: ""
-                                    color: root.bg
+                                    color: root.dim
                                     font.family: root.mono
                                     font.pixelSize: 34
                                 }
@@ -779,6 +790,7 @@ PlasmoidItem {
                                         }
                                     }
                                     Tag {
+                                        marker: false
                                         text: (root.player ? root.player.identity : "Sin reproductor")
                                               + (root.player ? (root.playing ? "  ·  Play" : "  ·  Pausa") : "")
                                               + (music.volumeVisible ? "  ·  Vol " + Math.round(root.player.volume * 100) + "%" : "")
