@@ -1075,9 +1075,10 @@ PlasmoidItem {
                                 }
                                 function radiusOf(i) { return 1.8 + Math.sqrt(root.graph.nodes[i].deg) * 1.3 }
 
+                                // Solo con el ratón encima: a 20 fps en reposo, plasmashell gastaba casi un núcleo.
                                 Timer {
                                     interval: 50; repeat: true
-                                    running: mapBox.visible && root.graph.nodes.length > 0
+                                    running: mapBox.visible && mapMouse.containsMouse && root.graph.nodes.length > 0
                                     onTriggered: { mapBox.t += 0.03; mapCanvas.requestPaint() }
                                 }
 
@@ -1086,6 +1087,8 @@ PlasmoidItem {
                                     readonly property string scheme: "" + root.ink + root.bg + root.accent
                                     onSchemeChanged: requestPaint()
                                     id: mapCanvas
+                                    readonly property var graph: root.graph
+                                    onGraphChanged: requestPaint()
                                     anchors.fill: parent
                                     function rgba(c, a) { return "rgba(" + [c.r, c.g, c.b].map(v => Math.round(v * 255)) + "," + a + ")" }
                                     // Punto de control de la curva de un enlace: desplazado en perpendicular, a un lado u otro según el enlace.
@@ -1160,12 +1163,20 @@ PlasmoidItem {
                                         // etiquetas sin caja: un contorno del color del fondo las separa de las líneas
                                         ctx.textBaseline = "middle"
                                         ctx.lineJoin = "round"
-                                        const label = (i, size, color) => {
+                                        // Resumen: fecha AAAA-MM-DD a MM-DD, sin "(proyecto)" y recortado; las que chocan con otra no se pintan.
+                                        const placed = []
+                                        const label = (i, size, color, max) => {
                                             ctx.font = size + "px '" + root.mono + "'"
-                                            const t = g.nodes[i].name.toUpperCase()
+                                            let t = g.nodes[i].name.replace(/^\d{4}-(\d{2}-\d{2}) - /, "$1 ").replace(/ \(proyecto\)$/i, "").toUpperCase()
+                                            if (t.length > max)
+                                                t = t.slice(0, max - 1).replace(/\s+$/, "") + "…"
                                             const w = ctx.measureText(t).width
                                             const r = hub(i) || i === h ? mapBox.radiusOf(i) + 8 : 7
                                             const x = pts[i].x + r + w > width ? pts[i].x - r - w : pts[i].x + r
+                                            const box = { x: x - 2, y: pts[i].y - size / 2 - 2, w: w + 4, h: size + 4 }
+                                            if (placed.some(b => box.x < b.x + b.w && b.x < box.x + box.w && box.y < b.y + b.h && b.y < box.y + box.h))
+                                                return
+                                            placed.push(box)
                                             ctx.strokeStyle = String(root.bg)
                                             ctx.lineWidth = 4
                                             ctx.strokeText(t, x, pts[i].y)
@@ -1173,10 +1184,10 @@ PlasmoidItem {
                                             ctx.fillText(t, x, pts[i].y)
                                         }
                                         if (h >= 0) {
-                                            g.neighbors[h].forEach(i => label(i, 10, String(root.shade(0.6))))
-                                            label(h, 12, String(ink))
+                                            label(h, 12, String(ink), 32)
+                                            g.neighbors[h].forEach(i => label(i, 10, String(root.shade(0.6)), 18))
                                         } else {
-                                            g.nodes.forEach((n, i) => { if (hub(i)) label(i, 11, String(root.shade(0.72))) })
+                                            g.nodes.forEach((n, i) => { if (hub(i)) label(i, 11, String(root.shade(0.72)), 24) })
                                         }
 
                                         const orphanCount = g.nodes.filter(n => !n.deg).length
@@ -1189,6 +1200,7 @@ PlasmoidItem {
                                 }
 
                                 MouseArea {
+                                    id: mapMouse
                                     anchors.fill: parent
                                     hoverEnabled: true
                                     cursorShape: mapBox.hovered >= 0 ? Qt.PointingHandCursor : Qt.ArrowCursor
@@ -1201,7 +1213,7 @@ PlasmoidItem {
                                         }
                                         mapBox.hovered = best
                                     }
-                                    onExited: mapBox.hovered = -1
+                                    onExited: { mapBox.hovered = -1; mapCanvas.requestPaint() }
                                     onClicked: if (mapBox.hovered >= 0) root.openNote(root.graph.nodes[mapBox.hovered].path)
                                 }
                     }
