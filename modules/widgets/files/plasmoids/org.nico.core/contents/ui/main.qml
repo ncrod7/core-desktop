@@ -1087,6 +1087,12 @@ PlasmoidItem {
                                     onSchemeChanged: requestPaint()
                                     id: mapCanvas
                                     anchors.fill: parent
+                                    function rgba(c, a) { return "rgba(" + [c.r, c.g, c.b].map(v => Math.round(v * 255)) + "," + a + ")" }
+                                    // Punto de control de la curva de un enlace: desplazado en perpendicular, a un lado u otro según el enlace.
+                                    function bend(p, q, k) {
+                                        const s = (k % 2 ? 1 : -1) * 0.12
+                                        return { x: (p.x + q.x) / 2 - (q.y - p.y) * s, y: (p.y + q.y) / 2 + (q.x - p.x) * s }
+                                    }
                                     onPaint: {
                                         const ctx = getContext("2d")
                                         ctx.reset()
@@ -1096,51 +1102,89 @@ PlasmoidItem {
                                         const h = mapBox.hovered
                                         const near = h >= 0 ? new Set(g.neighbors[h].concat([h])) : null
                                         const pts = g.nodes.map((_, i) => mapBox.pointOf(i))
+                                        const hub = i => g.nodes[i].deg >= 8
+                                        const ink = root.ink, acc = root.accent
 
+                                        // rejilla de puntos, tipo radar
+                                        ctx.fillStyle = rgba(ink, 0.07)
+                                        for (let gx = mapBox.padX; gx < width; gx += 32)
+                                            for (let gy = 8; gy < height; gy += 32)
+                                                ctx.fillRect(gx, gy, 1, 1)
+
+                                        // enlaces
                                         ctx.lineWidth = 1
-                                        g.edges.forEach(e => {
+                                        g.edges.forEach((e, k) => {
+                                            const p = pts[e[0]], q = pts[e[1]], c = bend(p, q, k)
                                             const lit = near && (e[0] === h || e[1] === h)
-                                            ctx.strokeStyle = lit ? "rgba(230,230,230,0.9)" : (near ? "rgba(120,120,120,0.12)" : "rgba(150,150,150,0.28)")
+                                            ctx.strokeStyle = lit ? rgba(acc, 0.85) : near ? rgba(ink, 0.05)
+                                                            : rgba(ink, hub(e[0]) || hub(e[1]) ? 0.2 : 0.12)
                                             ctx.beginPath()
-                                            ctx.moveTo(pts[e[0]].x, pts[e[0]].y)
-                                            ctx.lineTo(pts[e[1]].x, pts[e[1]].y)
+                                            ctx.moveTo(p.x, p.y)
+                                            ctx.quadraticCurveTo(c.x, c.y, q.x, q.y)
                                             ctx.stroke()
                                         })
+
+                                        // señal: un pulso por enlace de cada nodo central, o por los del nodo señalado
+                                        g.edges.forEach((e, k) => {
+                                            const on = near ? (e[0] === h || e[1] === h) : (hub(e[0]) || hub(e[1]))
+                                            if (!on)
+                                                return
+                                            const f = (mapBox.t * 0.35 + g.phase[k % g.phase.length] * 0.13) % 1
+                                            const from = hub(e[0]) || e[0] === h ? 0 : 1
+                                            const s = from ? 1 - f : f
+                                            const p = pts[e[0]], q = pts[e[1]], c = bend(p, q, k)
+                                            const x = (1 - s) * (1 - s) * p.x + 2 * (1 - s) * s * c.x + s * s * q.x
+                                            const y = (1 - s) * (1 - s) * p.y + 2 * (1 - s) * s * c.y + s * s * q.y
+                                            ctx.fillStyle = rgba(near ? acc : ink, 0.55 * Math.sin(Math.PI * f))
+                                            ctx.fillRect(x - 1, y - 1, 2, 2)
+                                        })
+
+                                        // nodos
                                         g.nodes.forEach((n, i) => {
-                                            const r = mapBox.radiusOf(i) + (i === h ? 2 : 0)
-                                            let c = root.graphColor && n.color ? n.color : (n.deg >= 8 ? String(root.ink) : (n.deg ? String(root.chip) : String(root.shade(0.39))))
-                                            ctx.globalAlpha = near && !near.has(i) ? 0.18 : 1
-                                            ctx.fillStyle = c
-                                            ctx.beginPath()
-                                            ctx.arc(pts[i].x, pts[i].y, r, 0, 2 * Math.PI)
-                                            ctx.fill()
-                                            if (i === h) {
-                                                ctx.strokeStyle = String(root.ink)
-                                                ctx.beginPath()
-                                                ctx.arc(pts[i].x, pts[i].y, r + 4, 0, 2 * Math.PI)
-                                                ctx.stroke()
+                                            const x = pts[i].x, y = pts[i].y
+                                            const own = root.graphColor && n.color ? n.color : ""
+                                            ctx.globalAlpha = near && !near.has(i) ? 0.15 : 1
+                                            if (hub(i) || i === h) {
+                                                const r = mapBox.radiusOf(i)
+                                                ctx.fillStyle = i === h ? String(acc) : own || String(ink)
+                                                ctx.beginPath(); ctx.arc(x, y, Math.max(2.5, r * 0.45), 0, 2 * Math.PI); ctx.fill()
+                                                ctx.strokeStyle = i === h ? String(acc) : own || rgba(ink, 0.6)
+                                                ctx.beginPath(); ctx.arc(x, y, r + 2, 0, 2 * Math.PI); ctx.stroke()
+                                            } else {
+                                                ctx.fillStyle = own || (n.deg >= 3 ? String(root.shade(0.75)) : n.deg ? String(root.shade(0.5)) : String(root.shade(0.3)))
+                                                ctx.beginPath(); ctx.arc(x, y, n.deg >= 3 ? 2.2 : 1.6, 0, 2 * Math.PI); ctx.fill()
                                             }
                                         })
                                         ctx.globalAlpha = 1
-                                        ctx.font = "11px '" + root.mono + "'"
+
+                                        // etiquetas sin caja: un contorno del color del fondo las separa de las líneas
                                         ctx.textBaseline = "middle"
+                                        ctx.lineJoin = "round"
+                                        const label = (i, size, color) => {
+                                            ctx.font = size + "px '" + root.mono + "'"
+                                            const t = g.nodes[i].name.toUpperCase()
+                                            const w = ctx.measureText(t).width
+                                            const r = hub(i) || i === h ? mapBox.radiusOf(i) + 8 : 7
+                                            const x = pts[i].x + r + w > width ? pts[i].x - r - w : pts[i].x + r
+                                            ctx.strokeStyle = String(root.bg)
+                                            ctx.lineWidth = 4
+                                            ctx.strokeText(t, x, pts[i].y)
+                                            ctx.fillStyle = color
+                                            ctx.fillText(t, x, pts[i].y)
+                                        }
+                                        if (h >= 0) {
+                                            g.neighbors[h].forEach(i => label(i, 10, String(root.shade(0.6))))
+                                            label(h, 12, String(ink))
+                                        } else {
+                                            g.nodes.forEach((n, i) => { if (hub(i)) label(i, 11, String(root.shade(0.72))) })
+                                        }
+
                                         const orphanCount = g.nodes.filter(n => !n.deg).length
                                         if (orphanCount) {
+                                            ctx.font = "10px '" + root.mono + "'"
                                             ctx.fillStyle = String(root.shade(0.39))
                                             ctx.fillText("SIN ENLACES (" + orphanCount + ")", mapBox.padX + 0.25 * (width - 2 * mapBox.padX) + 14, height - mapBox.padBottom)
                                         }
-                                        const labelled = h >= 0 ? [h] : g.nodes.map((n, i) => i).filter(i => g.nodes[i].deg >= 8)
-                                        labelled.forEach(i => {
-                                            const label = g.nodes[i].name.toUpperCase()
-                                            const w = ctx.measureText(label).width
-                                            let lx = pts[i].x + 10
-                                            if (lx + w + 8 > width)
-                                                lx = pts[i].x - 10 - w
-                                            ctx.fillStyle = i === h ? String(root.ink) : "rgba(" + [root.bg.r, root.bg.g, root.bg.b].map(v => Math.round(v * 255)) + ",0.75)"
-                                            ctx.fillRect(lx - 4, pts[i].y - 9, w + 8, 18)
-                                            ctx.fillStyle = i === h ? String(root.bg) : String(root.shade(0.67))
-                                            ctx.fillText(label, lx, pts[i].y)
-                                        })
                                     }
                                 }
 
