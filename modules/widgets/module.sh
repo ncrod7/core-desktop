@@ -98,7 +98,6 @@ write_user_config() {
         [[ $p == org.nico.core ]] && keys+=(vault)
         [[ $p == org.nico.corebar ]] || fit_widget "$c" "$a" "${p#org.nico.}"
         for k in colorful borderless mode; do v=$(get "$k"); [[ -z $v ]] || "${w[@]}" --key "$k" "$v"; done
-        [[ $p == org.nico.corebar ]] || "${w[@]}" --key glassWall -- "$(wall_path)"
         for k in $(sed -n "s/^${p#org.nico.}\.\(show[A-Za-z]*\)=.*/\1/p" "$STATE_FILE" 2>/dev/null); do
             "${w[@]}" --key "$k" "$(get "${p#org.nico.}.$k")"
         done
@@ -162,30 +161,45 @@ wait_shell() {
     return 1
 }
 
-wall_path() { echo "$D/modes/glass/$(setting_get glassWall).jpg"; }
+# En pixel el fondo sigue al sol: tools/walls.py lo repinta cuando cambia y un timer lo lanza cada 10 min.
+UNITS=${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user
+sky_timer() {
+    if [[ $1 == on ]]; then
+        mkdir -p "$UNITS"
+        printf '[Unit]\nDescription=Fondo del modo pixel según el sol\n\n[Service]\nType=oneshot\nExecStart=/usr/bin/python3 %s --apply\n' \
+            "$ROOT/tools/walls.py" >"$UNITS/core-pixel.service"
+        printf '[Unit]\nDescription=Fondo del modo pixel según el sol\n\n[Timer]\nOnCalendar=*:0/10\nAccuracySec=1min\nPersistent=true\n\n[Install]\nWantedBy=timers.target\n' \
+            >"$UNITS/core-pixel.timer"
+        systemctl --user daemon-reload && systemctl --user enable --now core-pixel.timer 2>/dev/null
+    elif [[ -f $UNITS/core-pixel.timer ]]; then
+        systemctl --user disable --now core-pixel.timer 2>/dev/null
+        rm -f "$UNITS"/core-pixel.{service,timer}; systemctl --user daemon-reload
+    fi
+}
 
 # Modo del escritorio: estilo de los widgets, paneles flotantes o no y fondo de pantalla.
 # En core el fondo es el del módulo wallpaper si está activo y, si no, negro como en el layout.
 apply_mode() {
     local m wall float=false plugin=org.kde.color cfg="d.writeConfig('Color', '0,0,0')"
-    m=$(setting_get mode); wall=$(wall_path)
+    m=$(setting_get mode)
     live_config 'org.nico.core(hud|bar)?' mode "'$m'"
-    live_config 'org.nico.core(hud)?' glassWall "$(jq -Rn --arg p "$wall" '$p')"
     case $m in
     instrument) cfg="d.writeConfig('Color', '10,10,10')" ;;
     dots) float=true ;;
-    glass)
-        float=true; plugin=org.kde.image
+    pixel)
+        float=true; plugin=org.kde.image; wall=$(python3 "$ROOT/tools/walls.py") || return 1
         cfg="d.writeConfig('Image', $(jq -Rn --arg p "file://$wall" '$p')); d.writeConfig('FillMode', 2)" ;;
     core) if [[ $(get wallpaper) == on ]]; then plugin=; (load wallpaper; apply); fi ;;
     esac
     shell_js evaluateScript "panels().forEach(function (p) { p.floating = $float });
         if ('$plugin') desktops().forEach(function (d) {
             d.wallpaperPlugin = '$plugin'; d.currentConfigGroup = ['Wallpaper', '$plugin', 'General']; $cfg })" >/dev/null
+    sky_timer "$([[ $m == pixel ]] && echo on || echo off)" || log "no se pudo programar el timer del fondo pixel"
 }
 
 remove() {
     local b=$STATE/backup/widgets
+    sky_timer off
     [[ -f $b/layout.js ]] && load_layout "$b/layout.js"
     restore
 }
@@ -217,14 +231,14 @@ capture() {
     printf 'DEPS+=(%s)\n' "$(printf '%s\n' "${deps[@]}" | grep -v '^$' | grep -vx 'plasma-workspace\|plasma-desktop' | sort -u | tr '\n' ' ')" >"$D/deps.conf"
 }
 
-DEPS=(jq python python-numpy sqlite)
+DEPS=(jq python python-numpy python-pillow sqlite)
 if [[ -f $D/deps.conf ]]; then source "$D/deps.conf"; fi
 
 # Paneles de cada widget que se pueden ocultar (clave de su config, sin el "show"); los visibles ocupan el hueco.
 PANELS_CORE=(Notes:"Notas y tareas" Files:"Archivos" Weather:"Tiempo" Links:"Enlaces" Sys:"Sistema" Map:"Mapa de Obsidian")
 PANELS_HUD=(Calendar:"Calendario" System:"Sistema" Weather:"Tiempo" Media:"Música" Claude:"Mascota de Claude Code" Opencode:"Mascota de OpenCode (si lo tienes)" Codex:"Mascota de Codex (si lo tienes)" Top:"Procesos")
-SETTINGS=("mode|choice:core,instrument,dots,glass|Modo: core (HUD), instrument, dots o glass"
-    "glassWall|choice:aurora,dusk,ocean,moss,ember,mono|Glass · Fondo")
+SETTINGS=("mode|choice:core,instrument,dots,pixel|Modo: core (HUD), instrument, dots o pixel"
+    "pixelWall|choice:dusk,night,sea,dune,mono|Pixel · Paisaje")
 SETTINGS+=("city|text|Ciudad del tiempo" "vault|folder|Bóveda de Obsidian" "colorful|bool|Widgets en color (acento y colores de estado del esquema)" "borderless|bool|Widgets sin bordes (fundidos con el fondo)")
 SETTINGS+=("corebar.showEac|bool|Barra · Botón Reboot EAC (si tienes eac-setup)")
 SETTINGS+=("core.fullscreen|bool|Dashboard · Pantalla completa" "corehud.fullscreen|bool|HUD · Pantalla completa")
@@ -236,7 +250,7 @@ setting_get() {
     case $1 in
     corebar.showEac) echo "${v:-false}" ;;
     mode) echo "${v:-core}" ;;
-    glassWall) echo "${v:-aurora}" ;;
+    pixelWall) echo "${v:-dusk}" ;;
     *.show*) echo "${v:-true}" ;;
     *.fullscreen) echo "${v:-false}" ;;
     colorful | borderless) echo "${v:-false}" ;;
@@ -246,7 +260,7 @@ setting_get() {
 setting_set() {
     case $1 in
     *.fullscreen) set_ "$1" "$2"; reconfigure ;;
-    mode | glassWall) set_ "$1" "$2"; apply_mode ;;
+    mode | pixelWall) set_ "$1" "$2"; apply_mode ;;
     *.show*) set_ "$1" "$2"; live_config "org.nico.${1%%.*}" "${1#*.}" "$2" ;;
     colorful) set_ colorful "$2"; live_config 'org.nico.core(hud|bar)?' colorful "$2" ;;
     borderless) set_ borderless "$2"; live_config 'org.nico.core(hud)?' borderless "$2" ;;

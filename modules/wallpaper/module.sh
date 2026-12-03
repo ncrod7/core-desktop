@@ -13,14 +13,14 @@ apply() {
     fi
     mkdir -p ~/.local/share/plasma/wallpapers
     cp -a "$D/$PLUGIN" ~/.local/share/plasma/wallpapers/
-    # Los modos instrument, dots y glass llevan su propio fondo: el animado vuelve al pasar a core.
-    if [[ $(get mode) != @(instrument|dots|glass) ]]; then set_desktops "$PLUGIN"; fi
+    # Los modos instrument, dots y pixel llevan su propio fondo: el animado vuelve al pasar a core.
+    if [[ $(get mode) != @(instrument|dots|pixel) ]]; then set_desktops "$PLUGIN"; fi
     kwriteconfig6 --file kscreenlockerrc --group Greeter --key WallpaperPlugin "$PLUGIN"
 }
 
 remove() {
     local prev; prev=$(cat "$STATE/backup/wallpaper/previous" 2>/dev/null || echo org.kde.image)
-    [[ $(get mode) == @(instrument|dots|glass) ]] || set_desktops "$prev"
+    [[ $(get mode) == @(instrument|dots|pixel) ]] || set_desktops "$prev"
     restore
 }
 

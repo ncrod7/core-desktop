@@ -95,8 +95,8 @@ Uso: core-ctl <orden> [módulo…]
   capture [m…]         guarda tu escritorio actual en el tema (todos si no se indica)
   settings <m>         ajustes del módulo: nombre, tipo, etiqueta y valor
   set <m> <ajuste> <v> cambia un ajuste del módulo
-  mode [m] [fondo]     muestra o cambia el modo: core (HUD), instrument, dots o glass;
-                       en glass, fondo: aurora, dusk, ocean, moss, ember o mono
+  mode [m] [fondo]     muestra o cambia el modo: core (HUD), instrument, dots o pixel;
+                       en pixel, paisaje: dusk, night, sea, dune o mono
   accent [#rrggbb]     muestra o cambia el color de acento
   city [ciudad]        muestra o cambia la ciudad del tiempo (Dashboard y HUD)
   vault [ruta]         muestra o cambia la bóveda de Obsidian del Dashboard
@@ -175,7 +175,7 @@ set)
 mode)
     (($#)) || { load widgets; setting_get mode; exit; }
     [[ $(get widgets) == on ]] || die "los modos necesitan el módulo widgets (core-ctl enable widgets)"
-    [[ -z ${2:-} ]] || "$ROOT/core-ctl" set widgets glassWall "$2"
+    [[ -z ${2:-} ]] || "$ROOT/core-ctl" set widgets pixelWall "$2"
     "$ROOT/core-ctl" set widgets mode "$1" ;;
 accent)
     (($#)) || { get accent; exit; }

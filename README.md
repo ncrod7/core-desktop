@@ -59,7 +59,7 @@ Antes de aplicar un módulo se guarda una copia de lo que sustituye (en `~/.loca
 | Módulo | Ajustes |
 |---|---|
 | `look` | Color de acento, esquema de color (también lo siguen Core Bar, Core HUD, Core Dashboard y Core Settings), fuente del sistema, tamaño de letra y fuente monoespaciada |
-| `widgets` | Modo (core, instrument, dots, glass) y fondo de glass, ciudad del tiempo, bóveda de Obsidian, qué paneles enseñan el Dashboard y el HUD (los visibles ocupan el hueco de los ocultos) y «Widgets en color» |
+| `widgets` | Modo (core, instrument, dots, pixel) y paisaje de pixel, ciudad del tiempo, bóveda de Obsidian, qué paneles enseñan el Dashboard y el HUD (los visibles ocupan el hueco de los ocultos) y «Widgets en color» |
 | `wallpaper` | Color, velocidad, brillo, glitch, líneas de barrido y curvatura |
 | `lockscreen` | Estilo del reloj (puntos, simple, apilado), tamaño, fecha, fuente (desplegable con las instaladas; Doto, que instala `widgets`, da los cuadrados del reloj del HUD) y colores; rejilla (activar, colores, celda y velocidad) y color de fondo |
 | `terminal` | Tamaño de letra de Konsole |
@@ -97,8 +97,8 @@ Además del modo de siempre (`core`, el HUD) hay tres modos minimalistas. Cambia
 
 ```bash
 core-ctl mode                 # modo actual
-core-ctl mode instrument      # core, instrument, dots o glass
-core-ctl mode glass ocean     # glass con otro fondo: aurora, dusk, ocean, moss, ember o mono
+core-ctl mode instrument      # core, instrument, dots o pixel
+core-ctl mode pixel night     # pixel con otro paisaje: dusk, night, sea, dune o mono
 ```
 
 | Modo | Estética | Barra y fondo |
@@ -106,9 +106,9 @@ core-ctl mode glass ocean     # glass con otro fondo: aurora, dusk, ocean, moss,
 | `core` | HUD monocromo con todos los paneles, mascotas y mapa de la bóveda | Barra recta a todo lo ancho; fondo del módulo `wallpaper` o negro |
 | `instrument` | Aparato de laboratorio: retícula de puntos, marcas de corte, cifras en Doto, barras por segmentos y un solo acento | Barra sin bordes, con medidores; negro |
 | `dots` | Matriz de puntos: reloj Ndot centrado, anillos y medidores de puntos, un punto rojo de firma (el acento si activas «Widgets en color») | Barra flotante con celdas redondas; negro |
-| `glass` | Cristal esmerilado: tarjetas translúcidas que desenfocan el fondo que tienen detrás, letra Inter (o Noto Sans), buscador y enlaces en píldora, carátula del disco | Barra flotante; degradado de la galería |
+| `pixel` | Pixel art con aire, a lo Susan Kare: hora centrada sobre un paisaje, paneles de ventana clásica (esquinas escalonadas, sombra tramada), iconos del tiempo y del reproductor en píxeles | Barra flotante sin bordes; paisaje que sigue al sol |
 
-Los modos minimalistas no tienen animaciones en bucle: solo transiciones cortas cuando cambia un dato, y la vista `core` se destruye al salir de ella (sin sus temporizadores ni GIF). El desenfoque de `glass` se calcula una vez sobre el fondo, no en cada fotograma. Los fondos de `glass` son originales y se regeneran con `tools/walls.py` (necesita `python-numpy` y `python-pillow`). Ndot viene con `lockscreen`; sin él, `dots` usa Doto.
+Los modos minimalistas no tienen animaciones en bucle: solo transiciones cortas cuando cambia un dato, y la vista `core` se destruye al salir de ella (sin sus temporizadores ni GIF). Los paisajes de `pixel` son originales (cielo tramado con Bayer, sol o luna y montañas por capas) y siguen al sol de tu ciudad: `tools/walls.py` calcula su altura y azimut, así que la luz cambia con la hora, el ocaso y la estación. El timer `core-pixel` lo lanza cada 10 min y solo repinta si la imagen cambiaría (de noche, nunca); se pinta a 480×270 y se amplía ×4 sin suavizado. Necesita `python-numpy` y `python-pillow`. Ndot viene con `lockscreen`; sin él, `dots` usa Doto.
 
 ## Mascotas del HUD
 

@@ -1,6 +1,4 @@
 import QtQuick
-import QtQuick.Effects
-import org.kde.kirigami as Kirigami
 
 // HUD en los modos minimalistas: sistema, música y previsión. Mismas reglas que el Zen del Dashboard:
 // nada en bucle, solo transiciones cortas al cambiar un dato.
@@ -10,7 +8,6 @@ Item {
     required property string mode
 
     readonly property real u: Math.max(0.4, Math.min(width / 1920, height / 1080))
-    readonly property string sans: ["Inter", "Noto Sans"].find(f => Qt.fontFamilies().indexOf(f) >= 0) || Kirigami.Theme.defaultFont.family
     readonly property string ndot: Qt.fontFamilies().indexOf("Ndot 57") >= 0 ? "Ndot 57" : "Doto"
     readonly property var p: r.player
     readonly property string track: p ? (p.track || p.identity || "") : ""
@@ -20,6 +17,9 @@ Item {
 
     component Mono: Text {
         color: zen.r.ink
+        // En pixel, sombra dura de un píxel: se lee sobre cielos claros y es la de los juegos de 8 bits.
+        style: zen.mode === "pixel" ? Text.Raised : Text.Normal
+        styleColor: Qt.rgba(0, 0, 0, 0.6)
         font.family: zen.r.mono
         font.pixelSize: 15 * zen.u
         font.letterSpacing: 3 * zen.u
@@ -51,7 +51,7 @@ Item {
 
     Loader {
         anchors.fill: parent
-        sourceComponent: zen.mode === "dots" ? dots : zen.mode === "glass" ? glass : instrument
+        sourceComponent: zen.mode === "dots" ? dots : zen.mode === "pixel" ? pixel : instrument
         opacity: 0
         Component.onCompleted: opacity = 1
         Behavior on opacity { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
@@ -134,13 +134,14 @@ Item {
                     Segments { value: zen.r.mem }
                     Item { width: 1; height: 10 * zen.u }
                     Repeater {
-                        model: [["temp", zen.r.temp], ["up", zen.r.uptimeText], ["bat", zen.r.battery]]
+                        model: ["temp", "up", "bat"]
                         delegate: Row {
                             id: kv
-                            required property var modelData
+                            required property string modelData
+                            required property int index
                             spacing: 0
-                            Mono { width: 90 * zen.u; text: kv.modelData[0]; color: zen.r.dim }
-                            Mono { text: kv.modelData[1] }
+                            Mono { width: 90 * zen.u; text: kv.modelData; color: zen.r.dim }
+                            Mono { text: [zen.r.temp, zen.r.uptimeText, zen.r.battery][kv.index] }
                         }
                     }
                 }
@@ -324,181 +325,217 @@ Item {
         }
     }
 
-    // ================= glass =================
-    // Cristal esmerilado: cada tarjeta pinta, desenfocado, el trozo de fondo que tiene detrás (en coordenadas de la
-    // pantalla) y lo recorta con sus esquinas. Es estático: el desenfoque solo se recalcula si la tarjeta se mueve.
-    // El fondo se amplía con un margen para que el desenfoque no aclare los bordes.
-    readonly property string wall: r.cfg.glassWall ? "file://" + r.cfg.glassWall : ""
-    component Card: Item {
-        id: card
-        property real radius: 28 * zen.u
-        property color color: zen.alpha(zen.r.bg, zen.wall ? 0.28 : 0.42)
-        readonly property real pad: 48
-        property point at
-        function place() { at = card.mapToItem(null, 0, 0) }
-        Component.onCompleted: Qt.callLater(place)
-        onXChanged: Qt.callLater(place)
-        onYChanged: Qt.callLater(place)
-        Item {
-            id: behind
-            anchors.fill: parent
-            anchors.margins: -card.pad
-            visible: false
-            clip: true
-            Image {
-                x: card.pad - card.at.x; y: card.pad - card.at.y
-                width: card.Window.width; height: card.Window.height
-                source: zen.wall
-                // Se va a desenfocar: a un tercio de resolución no se nota y pesa nueve veces menos.
-                sourceSize: Qt.size(width / 3, height / 3)
-                fillMode: Image.PreserveAspectCrop
-                asynchronous: true
-            }
-        }
-        Item {
-            id: shape
-            anchors.fill: behind
-            visible: false
-            layer.enabled: true
-            Rectangle { anchors.fill: parent; anchors.margins: card.pad; radius: card.radius }
-        }
-        MultiEffect {
-            anchors.fill: behind
-            visible: zen.wall !== ""
-            source: behind
-            autoPaddingEnabled: false
-            blurEnabled: true; blur: 1; blurMax: 64; blurMultiplier: 0.6
-            saturation: 0.35
-            maskEnabled: true; maskSource: shape
-        }
-        Rectangle {
-            anchors.fill: parent
-            radius: card.radius
-            color: card.color
-            border.width: 1
-            border.color: zen.alpha(zen.r.ink, 0.14)
-        }
-        // Brillo de arriba abajo, como luz sobre el cristal.
-        Rectangle {
-            anchors.fill: parent
-            radius: card.radius
-            gradient: Gradient {
-                GradientStop { position: 0; color: zen.alpha(zen.r.ink, 0.08) }
-                GradientStop { position: 0.45; color: "transparent" }
-            }
+    // ================= pixel =================
+    // Pixel art con aire, como los iconos de Susan Kare: casi nada en pantalla, todo alineado a la rejilla de píxel
+    // (px) y paneles de ventana clásica (esquinas escalonadas y sombra tramada). El paisaje lo pone el fondo.
+    readonly property int px: Math.max(2, Math.round(4 * u))
+    // Texto secundario: el gris del esquema se pierde sobre los paisajes; tinta translúcida sí se lee.
+    readonly property color soft: alpha(r.ink, 0.72)
+    // Canvas no respeta el alfa de un color de QML: se le pasa como cadena rgba().
+    function css(c, a) { return "rgba(" + Math.round(c.r * 255) + "," + Math.round(c.g * 255) + "," + Math.round(c.b * 255) + "," + a + ")" }
+    readonly property var icons: ({
+        sun: [".....#.....", ".#...#...#.", "..#.....#..", "....###....", "...#####...", "##.#####.##",
+              "...#####...", "....###....", "..#.....#..", ".#...#...#.", ".....#....."],
+        moon: ["...####....", "..##.......", ".##........", ".##........", "##.........", "##.........",
+               "##.........", ".##......#.", ".###....##.", "..#######..", "...#####..."],
+        partly: ["......#.#..", ".......#...", "....#.###.#", "...####.#..", "..######...", ".#########.",
+                 "###########", "###########", ".#########.", "...........", "..........."],
+        cloud: ["...........", "...........", "....###....", "..#######..", ".#########.", "###########",
+                "###########", "###########", ".#########.", "...........", "..........."],
+        fog: ["...........", "###########", "...........", "..#########", "...........", "###########",
+              "...........", "#########..", "...........", "###########", "..........."],
+        rain: ["....###....", "..#######..", ".#########.", "###########", "###########", ".#########.",
+               "...........", ".#..#..#...", "#..#..#....", "...........", "..#..#..#.."],
+        snow: ["....###....", "..#######..", ".#########.", "###########", ".#########.", "...........",
+               ".#...#...#.", "...#...#...", ".#...#...#.", "...........", "..........."],
+        storm: ["....###....", "..#######..", ".#########.", "###########", ".#########.", ".....##....",
+                "....##.....", "...######..", ".....##....", "....##.....", "...#......."],
+        prev: ["#.....#", "#....##", "#...###", "#..####", "#...###", "#....##", "#.....#"],
+        next: ["#.....#", "##....#", "###...#", "####..#", "###...#", "##....#", "#.....#"],
+        play: ["#......", "###....", "#####..", "#######", "#####..", "###....", "#......"],
+        pause: ["##...##", "##...##", "##...##", "##...##", "##...##", "##...##", "##...##"]
+    })
+    // Icono del tiempo a partir del glifo que da weatherInfo() del widget.
+    function weatherIcon(glyph) {
+        const kinds = [[0, true, "sun"], [0, false, "moon"], [2, true, "partly"], [2, false, "moon"], [3, true, "cloud"],
+                       [45, true, "fog"], [51, true, "rain"], [61, true, "rain"], [71, true, "snow"], [95, true, "storm"]]
+        const k = kinds.find(k => r.weatherInfo(k[0], k[1])[0] === glyph)
+        return icons[k ? k[2] : "cloud"]
+    }
+    component PixelIcon: Canvas {
+        id: icon
+        property var rows: []
+        property color tint: zen.r.ink
+        property int unit: zen.px
+        width: (rows.length ? rows[0].length : 0) * unit
+        height: rows.length * unit
+        onRowsChanged: requestPaint()
+        onTintChanged: requestPaint()
+        onUnitChanged: requestPaint()
+        onPaint: {
+            const ctx = getContext("2d")
+            ctx.clearRect(0, 0, width, height)
+            ctx.fillStyle = String(tint)
+            rows.forEach((row, y) => { for (let x = 0; x < row.length; x++) if (row[x] === "#") ctx.fillRect(x * unit, y * unit, unit, unit) })
         }
     }
-    component Soft: Text {
-        color: zen.r.ink
-        font.family: zen.sans
-        font.pixelSize: 20 * zen.u
-        elide: Text.ElideRight
-    }
-    component Pill: Item {
-        id: pill
-        property real value
-        width: parent.width; height: 8 * zen.u
-        Rectangle { anchors.fill: parent; radius: height / 2; color: zen.alpha(zen.r.ink, 0.1) }
-        Rectangle {
-            width: Math.max(height, parent.width * pill.value); height: parent.height; radius: height / 2
-            color: zen.r.colorful ? zen.r.level(pill.value) : zen.r.ink
-            Behavior on width { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
-        }
-    }
-    component Round: Rectangle {
-        id: btn
-        property string glyph
-        property bool primary: false
+    component PixelButton: PixelIcon {
+        id: pb
         signal clicked()
-        width: (primary ? 72 : 56) * zen.u; height: width; radius: width / 2
-        color: primary ? zen.r.ink : zen.alpha(zen.r.ink, btnMouse.containsMouse ? 0.16 : 0.06)
-        Behavior on color { ColorAnimation { duration: 160 } }
-        Text { anchors.centerIn: parent; text: btn.glyph; color: btn.primary ? zen.r.bg : zen.r.ink; font.family: zen.r.mono; font.pixelSize: (btn.primary ? 26 : 20) * zen.u }
-        MouseArea { id: btnMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: btn.clicked() }
+        tint: pbMouse.containsMouse ? zen.r.accent : zen.r.ink
+        MouseArea { id: pbMouse; anchors.fill: parent; anchors.margins: -2 * zen.px; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: pb.clicked() }
+    }
+    // Panel de ventana: esquinas recortadas un píxel, borde fino y sombra tramada desplazada. Se pinta al cambiar de tamaño.
+    component Pane: Item {
+        id: pane
+        property real padding: 8 * zen.px
+        default property alias content: inner.data
+        implicitWidth: inner.childrenRect.width + 2 * padding
+        implicitHeight: inner.childrenRect.height + 2 * padding
+        Canvas {
+            anchors.fill: parent
+            anchors.rightMargin: -zen.px; anchors.bottomMargin: -zen.px
+            property color ink: zen.r.ink
+            property color bg: zen.r.bg
+            onInkChanged: requestPaint()
+            onBgChanged: requestPaint()
+            onWidthChanged: requestPaint()
+            onHeightChanged: requestPaint()
+            onPaint: {
+                const ctx = getContext("2d"), p = zen.px, w = width - p, h = height - p
+                ctx.clearRect(0, 0, width, height)
+                ctx.fillStyle = "rgba(0,0,0,0.35)"
+                for (let y = p; y < h + p; y += p)
+                    for (let x = p + ((y / p) % 2) * p; x < w + p; x += 2 * p)
+                        if (x >= w || y >= h) ctx.fillRect(x, y, p, p)
+                ctx.fillStyle = zen.css(bg, 0.62)
+                ctx.fillRect(p, 0, w - 2 * p, h)
+                ctx.fillRect(0, p, w, h - 2 * p)
+                ctx.fillStyle = zen.css(ink, 0.28)
+                const t = Math.max(1, Math.round(p / 2))
+                ctx.fillRect(p, 0, w - 2 * p, t); ctx.fillRect(p, h - t, w - 2 * p, t)
+                ctx.fillRect(0, p, t, h - 2 * p); ctx.fillRect(w - t, p, t, h - 2 * p)
+                ctx.fillRect(p - t, p - t, t, t); ctx.fillRect(w - p, p - t, t, t)
+                ctx.fillRect(p - t, h - p, t, t); ctx.fillRect(w - p, h - p, t, t)
+            }
+        }
+        Item { id: inner; x: pane.padding; y: pane.padding; width: pane.width - 2 * pane.padding; height: pane.height - 2 * pane.padding }
+    }
+    // Rejilla de módulos: lado s, separación g y margen del marco m, todo en píxeles de la rejilla (px).
+    // Cada panel lleva la etiqueta arriba a la izquierda y el dato principal abajo a la izquierda.
+    readonly property real gs: 48 * px
+    readonly property real gg: 4 * px
+    readonly property real gm: 32 * px
+    component Cell: Pane {
+        property alias label: tileLabel.text
+        width: zen.gs; height: zen.gs
+        padding: 6 * zen.px
+        Mono { id: tileLabel; color: zen.soft; font.pixelSize: 11 * zen.u }
+    }
+    // Barra de bloques de 2x2 píxeles que llena el ancho disponible.
+    component Blocks: Row {
+        id: blocks
+        property real value
+        readonly property int n: Math.max(1, Math.floor((width + zen.px) / (3 * zen.px)))
+        spacing: zen.px
+        Repeater {
+            model: blocks.n
+            delegate: Rectangle {
+                required property int index
+                width: 2 * zen.px; height: width
+                color: index < Math.round(blocks.value * blocks.n) ? zen.r.ink : zen.alpha(zen.r.ink, 0.18)
+            }
+        }
+    }
+    component Hero: Text {
+        color: zen.r.ink
+        renderType: Text.CurveRendering
+        style: Text.Raised; styleColor: Qt.rgba(0, 0, 0, 0.6)
+        font.family: "Doto"; font.weight: Font.Black
+        font.pixelSize: 52 * zen.u
     }
     Component {
-        id: glass
+        id: pixel
         Item {
+            // Columna de módulos sobre la misma rejilla que el Dashboard: anchos de 1 o 3 módulos, bordes alineados.
             Column {
                 anchors.centerIn: parent
-                spacing: 20 * zen.u
-                Row {
-                    spacing: 20 * zen.u
-                    Card {
-                        width: 800 * zen.u; height: 320 * zen.u
-                        Rectangle {
-                            id: art
-                            x: 40 * zen.u; anchors.verticalCenter: parent.verticalCenter
-                            width: 240 * zen.u; height: width; radius: 20 * zen.u
-                            color: zen.alpha(zen.r.ink, 0.06)
-                            clip: true
-                            Text { anchors.centerIn: parent; text: ""; color: zen.r.dim; font.family: zen.r.mono; font.pixelSize: 64 * zen.u; visible: cover.status !== Image.Ready }
-                            Image {
-                                id: cover
-                                anchors.fill: parent
-                                source: zen.p && zen.p.artUrl ? zen.p.artUrl : ""
-                                sourceSize: Qt.size(width, height)
-                                fillMode: Image.PreserveAspectCrop
-                                asynchronous: true
-                            }
-                        }
-                        Column {
-                            anchors.left: art.right; anchors.leftMargin: 36 * zen.u
-                            anchors.right: parent.right; anchors.rightMargin: 40 * zen.u
-                            anchors.verticalCenter: parent.verticalCenter
-                            spacing: 10 * zen.u
-                            Soft { width: parent.width; text: zen.track || "Nada sonando"; font.pixelSize: 30 * zen.u; font.weight: Font.Medium }
-                            Soft { width: parent.width; text: zen.artist; color: zen.r.dim; visible: text !== "" }
-                            Item { width: 1; height: 14 * zen.u }
-                            Pill { value: zen.r.trackProgress }
-                            Soft { text: zen.times; color: zen.r.dim; font.pixelSize: 14 * zen.u }
-                            Row {
-                                spacing: 16 * zen.u
-                                visible: zen.p !== null
-                                Round { glyph: ""; anchors.verticalCenter: parent.verticalCenter; onClicked: zen.p.Previous() }
-                                Round { glyph: zen.r.playing ? "" : ""; primary: true; onClicked: zen.p.PlayPause() }
-                                Round { glyph: ""; anchors.verticalCenter: parent.verticalCenter; onClicked: zen.p.Next() }
-                            }
-                        }
+                spacing: zen.gg
+
+                Cell {
+                    width: 3 * zen.gs + 2 * zen.gg
+                    label: zen.p ? "ahora suena" : "sin música"
+                    Mono { anchors.right: parent.right; text: zen.times; color: zen.soft; font.pixelSize: 11 * zen.u; font.letterSpacing: 1 * zen.u }
+                    Column {
+                        anchors.left: parent.left; anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter; anchors.verticalCenterOffset: -2 * zen.px
+                        spacing: 2 * zen.px
+                        Mono { width: parent.width; text: zen.track; visible: text !== ""; font.pixelSize: 24 * zen.u; font.letterSpacing: 2 * zen.u }
+                        Mono { width: parent.width; text: zen.artist; visible: text !== ""; color: zen.soft; font.pixelSize: 12 * zen.u }
                     }
-                    Card {
-                        width: 380 * zen.u; height: 320 * zen.u
-                        Column {
-                            anchors.fill: parent; anchors.margins: 40 * zen.u
-                            spacing: 12 * zen.u
-                            Soft { text: "Sistema"; color: zen.r.dim; font.pixelSize: 22 * zen.u }
-                            Item { width: 1; height: 6 * zen.u }
-                            Soft { text: "CPU  " + Math.round(zen.r.cpu * 100) + " %"; font.pixelSize: 18 * zen.u }
-                            Pill { value: zen.r.cpu }
-                            Soft { text: "Memoria  " + zen.r.memText; font.pixelSize: 18 * zen.u }
-                            Pill { value: zen.r.mem }
-                            Soft { text: zen.r.temp + "   ·   " + zen.r.uptimeText.toLowerCase(); color: zen.r.dim; font.pixelSize: 16 * zen.u }
+                    Item {
+                        anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+                        height: 7 * zen.px
+                        Blocks {
+                            anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
+                            width: parent.width - controls.width - 8 * zen.px
+                            value: zen.r.trackProgress
+                        }
+                        Row {
+                            id: controls
+                            anchors.right: parent.right
+                            spacing: 6 * zen.px
+                            visible: zen.p !== null
+                            PixelButton { rows: zen.icons.prev; onClicked: zen.p.Previous() }
+                            PixelButton { rows: zen.r.playing ? zen.icons.pause : zen.icons.play; onClicked: zen.p.PlayPause() }
+                            PixelButton { rows: zen.icons.next; onClicked: zen.p.Next() }
                         }
                     }
                 }
-                Card {
-                    width: 1200 * zen.u; height: 220 * zen.u
-                    Column {
-                        x: 40 * zen.u; anchors.verticalCenter: parent.verticalCenter
-                        Soft { text: zen.r.cfg.city; color: zen.r.dim; font.pixelSize: 20 * zen.u }
-                        Soft { text: zen.r.wNow; font.pixelSize: 84 * zen.u; font.weight: Font.Light }
-                        Soft { text: zen.r.wCond.charAt(0) + zen.r.wCond.slice(1).toLowerCase(); color: zen.r.dim; font.pixelSize: 18 * zen.u }
+
+                Row {
+                    spacing: zen.gg
+                    Repeater {
+                        // Modelo fijo: si llevara los valores, el Repeater recrearía los paneles en cada lectura y parpadearían.
+                        model: ["cpu", "ram", "temp"]
+                        delegate: Cell {
+                            id: st
+                            required property string modelData
+                            required property int index
+                            readonly property real v: [zen.r.cpu, zen.r.mem, Math.min(1, (parseInt(zen.r.temp) || 0) / 100)][index]
+                            label: modelData
+                            Column {
+                                anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+                                spacing: 3 * zen.px
+                                Hero { text: st.index < 2 ? Math.round(st.v * 100) + "%" : zen.r.temp.replace("C", "") }
+                                Blocks { width: parent.width; value: st.v }
+                            }
+                        }
                     }
+                }
+
+                Cell {
+                    width: 3 * zen.gs + 2 * zen.gg
+                    label: "previsión"
+                    Mono { anchors.right: parent.right; text: zen.r.cfg.city; color: zen.soft; font.pixelSize: 11 * zen.u }
+                    // Seis columnas iguales: cada día centrado en la suya.
                     Row {
-                        anchors.right: parent.right; anchors.rightMargin: 40 * zen.u
-                        anchors.verticalCenter: parent.verticalCenter
-                        spacing: 22 * zen.u
+                        anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
                         Repeater {
                             model: zen.r.forecast
                             delegate: Column {
-                                id: day
+                                id: fd
                                 required property var modelData
-                                width: 110 * zen.u
-                                spacing: 8 * zen.u
-                                Soft { anchors.horizontalCenter: parent.horizontalCenter; text: day.modelData.name.charAt(0) + day.modelData.name.slice(1).toLowerCase(); color: zen.r.dim; font.pixelSize: 16 * zen.u }
-                                Text { anchors.horizontalCenter: parent.horizontalCenter; text: day.modelData.glyph; color: zen.r.ink; font.family: zen.r.mono; font.pixelSize: 34 * zen.u }
-                                Soft { anchors.horizontalCenter: parent.horizontalCenter; text: day.modelData.max + "°"; font.pixelSize: 18 * zen.u }
-                                Soft { anchors.horizontalCenter: parent.horizontalCenter; text: day.modelData.min + "°"; color: zen.r.dim; font.pixelSize: 16 * zen.u }
+                                width: parent.width / Math.max(1, zen.r.forecast.length)
+                                spacing: 3 * zen.px
+                                Mono { anchors.horizontalCenter: parent.horizontalCenter; text: fd.modelData.name; color: zen.soft; font.pixelSize: 11 * zen.u }
+                                PixelIcon { anchors.horizontalCenter: parent.horizontalCenter; rows: zen.weatherIcon(fd.modelData.glyph) }
+                                Row {
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    spacing: zen.px
+                                    Mono { id: hi; text: fd.modelData.max + "°"; font.pixelSize: 13 * zen.u; font.letterSpacing: 1 * zen.u }
+                                    Mono { anchors.baseline: hi.baseline; text: fd.modelData.min + "°"; color: zen.soft; font.pixelSize: 11 * zen.u; font.letterSpacing: 1 * zen.u }
+                                }
                             }
                         }
                     }

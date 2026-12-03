@@ -416,7 +416,7 @@ PlasmoidItem {
 
     // ---------- layout ----------
     // «core» es la vista de siempre; los otros modos pintan Zen.qml y la vista core se destruye (sin timers ni GIF).
-    readonly property string mode: ["instrument", "dots", "glass"].indexOf(cfg.mode) < 0 ? "core" : cfg.mode
+    readonly property string mode: ["instrument", "dots", "pixel"].indexOf(cfg.mode) < 0 ? "core" : cfg.mode
     fullRepresentation: Loader {
         Layout.preferredWidth: 1792
         Layout.preferredHeight: 960
