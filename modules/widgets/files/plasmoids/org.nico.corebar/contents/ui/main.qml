@@ -54,8 +54,9 @@ PlasmoidItem {
     property string appQuery: ""
     readonly property var appMatches: {
         const q = appQuery.trim().toLowerCase()
+        // Sin búsqueda: arriba las más abiertas y debajo la lista alfabética completa.
         if (!q)
-            return apps
+            return frequent.concat(apps)
         const starts = [], contains = []
         apps.forEach(a => {
             const n = a.name.toLowerCase()
@@ -75,8 +76,13 @@ PlasmoidItem {
     function run(cmd) { runner.connectSource(cmd) }
     function shq(t) { return "'" + t.replace(/'/g, "'\\''") + "'" }
     function pad(n) { return (n < 10 ? "0" : "") + n }
+    readonly property var launches: { try { return JSON.parse(Plasmoid.configuration.launches) } catch (e) { return {} } }
+    // Las 6 más abiertas desde el lanzador; a igual número, por nombre.
+    readonly property var frequent: apps.filter(a => launches[a.file]).sort((a, b) => launches[b.file] - launches[a.file] || a.name.localeCompare(b.name)).slice(0, 6)
+    readonly property int freqCount: appQuery.trim() ? 0 : frequent.length
     function launch(app) {
         run("kioclient exec " + shq(app.path))
+        Plasmoid.configuration.launches = JSON.stringify(Object.assign({}, launches, { [app.file]: (launches[app.file] || 0) + 1 }))
         launcherOpen = false
     }
     function localScript(name) { return Qt.resolvedUrl("../code/" + name).toString().replace(/^file:\/\//, "") }
@@ -389,14 +395,14 @@ PlasmoidItem {
         property bool featured: false
         readonly property bool hot: tileMouse.containsMouse || activeFocus
         readonly property color tone: warn ? root.alert : featured ? root.accent : root.ink
-        readonly property color fg: warn || hot ? root.bg : featured ? root.accent : root.ink
+        readonly property color fg: warn ? root.bg : featured ? root.accent : root.ink
         signal clicked()
         Layout.fillWidth: true
         Layout.preferredWidth: 1
         implicitHeight: 46
-        color: warn || hot ? tone : "transparent"
+        color: warn ? tone : hot ? root.shade(0.09) : "transparent"
         border.width: 1
-        border.color: warn || hot || featured ? tone : root.rule
+        border.color: warn || featured ? tone : hot ? root.shade(0.45) : root.rule
         activeFocusOnTab: true
         Accessible.role: Accessible.Button
         Accessible.name: text
@@ -540,7 +546,7 @@ PlasmoidItem {
                         Label { text: "  // launch"; color: root.dim; Layout.alignment: Qt.AlignBottom; Layout.bottomMargin: 6 }
                         Item { Layout.fillWidth: true }
                         Label {
-                            text: root.appMatches.length + " / " + root.apps.length + " apps"
+                            text: (root.appMatches.length - root.freqCount) + " / " + root.apps.length + " apps"
                             color: root.dim
                             font.pixelSize: 10
                             Layout.alignment: Qt.AlignBottom
@@ -611,22 +617,39 @@ PlasmoidItem {
                         model: root.appMatches
                         highlightMoveDuration: 0
                         boundsBehavior: Flickable.StopAtBounds
-                        delegate: Rectangle {
+                        delegate: Item {
                             id: appRow
                             required property var modelData
                             required property int index
                             readonly property bool current: ListView.isCurrentItem
+                            readonly property bool fav: index < root.freqCount
+                            // Rótulo encima de la primera frecuente y de la primera de la lista completa.
+                            readonly property string head: !root.freqCount ? "" : index === 0 ? "Frecuentes" : index === root.freqCount ? "Todas" : ""
                             width: ListView.view.width
-                            height: 30
-                            color: current ? root.accent : "transparent"
+                            height: 30 + (head ? 24 : 0)
                             RowLayout {
-                                anchors.fill: parent
+                                visible: appRow.head !== ""
+                                anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: appRow.index ? 8 : 2; leftMargin: 8 }
+                                spacing: 8
+                                Label { text: appRow.head.toUpperCase(); color: root.dim; font.pixelSize: 9; font.letterSpacing: 2 }
+                                Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: root.rule }
+                            }
+                            // Discreto, como el menú de ventana: velo tenue y raya a la izquierda.
+                            Rectangle {
+                                anchors.bottom: parent.bottom
+                                width: parent.width; height: 30
+                                color: appRow.current ? root.shade(0.09) : "transparent"
+                                Rectangle { visible: appRow.current; width: 2; height: parent.height; color: root.ink }
+                            }
+                            RowLayout {
+                                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                                height: 30
                                 anchors.leftMargin: 8
                                 anchors.rightMargin: 8
                                 spacing: 12
                                 Label {
-                                    text: root.pad(appRow.index + 1)
-                                    color: appRow.current ? root.bg : root.dim
+                                    text: appRow.fav ? "·" : root.pad(appRow.index - root.freqCount + 1)
+                                    color: appRow.current ? root.ink : root.dim
                                     font.pixelSize: 10
                                     Layout.preferredWidth: 26
                                 }
@@ -635,11 +658,11 @@ PlasmoidItem {
                                     implicitWidth: 18
                                     implicitHeight: 18
                                     layer.enabled: true
-                                    layer.effect: MultiEffect { saturation: root.colorful ? 0 : -1; brightness: appRow.current ? -0.6 : 0 }
+                                    layer.effect: MultiEffect { saturation: root.colorful ? 0 : -1 }
                                 }
                                 Text {
                                     text: appRow.modelData.name
-                                    color: appRow.current ? root.bg : root.ink
+                                    color: root.ink
                                     font.family: root.mono
                                     font.pixelSize: 13
                                     elide: Text.ElideRight
@@ -648,14 +671,15 @@ PlasmoidItem {
                                 Text {
                                     Layout.fillWidth: true
                                     text: appRow.modelData.generic
-                                    color: appRow.current ? root.shade(0.22) : root.dim
+                                    color: root.dim
                                     font.family: root.mono
                                     font.pixelSize: 11
                                     elide: Text.ElideRight
                                 }
                             }
                             MouseArea {
-                                anchors.fill: parent
+                                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                                height: 30
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
                                 onEntered: list.currentIndex = appRow.index

@@ -44,7 +44,12 @@ disk)
            .size, (."fsuse%" // ""), (.label // (if ($m | index("/")) then "Sistema" else (.path | ltrimstr("/dev/")) end))] | @tsv' ;;
 vol)
     def=$(pactl get-default-sink 2>/dev/null)
-    pactl -f json list sinks 2>/dev/null | jq -r --arg d "$def" '.[] | ["SINK", .name, (if .name == $d then 1 else 0 end), .description] | @tsv' ;;
+    pactl -f json list sinks 2>/dev/null | jq -r --arg d "$def" '.[] | ["SINK", .name, (if .name == $d then 1 else 0 end), .description] | @tsv'
+    wpctl get-volume @DEFAULT_AUDIO_SOURCE@ 2>/dev/null | awk -v t="$t" '{ print "MIC" t $2 t (/MUTED/ ? 1 : 0) }'
+    def=$(pactl get-default-source 2>/dev/null)
+    # Sin los monitores: son la salida vista como entrada, no micrófonos.
+    pactl -f json list sources 2>/dev/null | jq -r --arg d "$def" '.[] | select(.name | endswith(".monitor") | not)
+        | ["SOURCE", .name, (if .name == $d then 1 else 0 end), .description] | @tsv' ;;
 net)
     echo "RADIO$t$(nmcli radio wifi 2>/dev/null)"
     echo "IP$t$(ip -4 -o route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p')"
