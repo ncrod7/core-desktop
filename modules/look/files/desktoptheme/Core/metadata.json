@@ -1,0 +1,11 @@
+{
+    "KPlugin": {
+        "Authors": [{ "Name": "core-desktop" }],
+        "Category": "Plasma Theme",
+        "Description": "Diálogos, notificaciones y tooltips rectos con marcas de corte; el resto, de Darkly",
+        "Id": "Core",
+        "License": "GPLv2",
+        "Name": "Core"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

@@ -34,7 +34,8 @@ ColumnLayout {
     Layout.minimumWidth: Math.max(imageSize.width, 190)
 
     property var info: ({ cli: 0, vs: 0, desk: 0, codeBusy: false, deskBusy: false, age: 99999, last: "none",
-                          kind: "-", err: false, ctx: 0, mode: "default", lines: 0, id: "", model: "-", detail: "" })
+                          kind: "-", err: false, ctx: 0, mode: "default", lines: 0, id: "", model: "-", detail: "",
+                          five: -1, fiveAt: 0, week: -1, weekAt: 0 })
     property var ticks: null
     function parse(out) {
         const c = Object.assign({}, info)
@@ -49,6 +50,8 @@ ColumnLayout {
                 c.codeBusy = ticks !== null && code - ticks.code > 10
                 c.deskBusy = ticks !== null && desk - ticks.desk > 10
                 ticks = { code: code, desk: desk }
+            } else if (p[0] === "LIMITS") {
+                c.five = Number(p[1]); c.fiveAt = Number(p[2]); c.week = Number(p[3]); c.weekAt = Number(p[4])
             } else if (p[0] === "SESSION") {
                 c.age = Number(p[1]); c.last = p[2] || "none"; c.kind = p[3] || "-"
                 c.err = p[4] === "1"; c.ctx = Number(p[5]) || 0; c.mode = p[6] || "default"

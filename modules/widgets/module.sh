@@ -98,7 +98,7 @@ write_user_config() {
         [[ $p == org.nico.core ]] && keys+=(vault)
         [[ $p == org.nico.corebar ]] || fit_widget "$c" "$a" "${p#org.nico.}"
         for k in colorful borderless mode; do v=$(get "$k"); [[ -z $v ]] || "${w[@]}" --key "$k" "$v"; done
-        for k in $(sed -n "s/^${p#org.nico.}\.\(show[A-Za-z]*\)=.*/\1/p" "$STATE_FILE" 2>/dev/null); do
+        for k in $(sed -n "s/^${p#org.nico.}\.\(show[A-Za-z]*\|extra\)=.*/\1/p" "$STATE_FILE" 2>/dev/null); do
             "${w[@]}" --key "$k" "$(get "${p#org.nico.}.$k")"
         done
         for k in "${keys[@]}"; do
@@ -149,9 +149,34 @@ apply() {
     cp -a "$D/plasmoids/." "$PLASMOIDS/"
     cp -a "$D/fonts/doto" ~/.local/share/fonts/
     fc-cache -f ~/.local/share/fonts
+    statusline on
+    # ydotool pulsa Ctrl+T en «Nueva pestaña» del menú de ventana de Core Bar; su servicio corre con el usuario.
+    systemctl --user enable --now ydotool.service >/dev/null 2>&1 || true
     load_layout "$D/layout.js"
     # El layout trae los paneles y el fondo del modo core.
     [[ $(setting_get mode) == core ]] || { wait_shell && apply_mode; }
+}
+
+# Límites de uso de Claude para el HUD: solo llegan a la línea de estado de Claude Code. Se pone un envoltorio
+# que guarda su JSON y llama a la línea de estado anterior (apuntada en $CONF/claude-statusline).
+statusline() {
+    local f=~/.claude/settings.json orig=$CONF/claude-statusline cur
+    local wrap=$PLASMOIDS/org.nico.corehud/contents/code/claude-status.sh
+    [[ -f $f ]] || return 0
+    cur=$(jq -r '.statusLine.command // ""' "$f") || return 0
+    if [[ $1 == on ]]; then
+        [[ $cur == *claude-status.sh* ]] && return 0
+        mkdir -p "$CONF"; printf '%s' "$cur" >"$orig"
+        jq --arg c "$wrap" '.statusLine = ((.statusLine // {}) + {type: "command", command: $c})' "$f" >"$f.tmp" && mv "$f.tmp" "$f"
+    else
+        [[ $cur == *claude-status.sh* ]] || return 0
+        if [[ -s $orig ]]; then
+            jq --arg c "$(cat "$orig")" '.statusLine.command = $c' "$f" >"$f.tmp" && mv "$f.tmp" "$f"
+        else
+            jq 'del(.statusLine)' "$f" >"$f.tmp" && mv "$f.tmp" "$f"
+        fi
+        rm -f "$orig"
+    fi
 }
 
 wait_shell() {
@@ -200,6 +225,7 @@ apply_mode() {
 remove() {
     local b=$STATE/backup/widgets
     sky_timer off
+    statusline off
     [[ -f $b/layout.js ]] && load_layout "$b/layout.js"
     restore
 }
@@ -231,7 +257,7 @@ capture() {
     printf 'DEPS+=(%s)\n' "$(printf '%s\n' "${deps[@]}" | grep -v '^$' | grep -vx 'plasma-workspace\|plasma-desktop' | sort -u | tr '\n' ' ')" >"$D/deps.conf"
 }
 
-DEPS=(jq python python-numpy python-pillow sqlite)
+DEPS=(jq python python-numpy python-pillow sqlite ydotool)
 if [[ -f $D/deps.conf ]]; then source "$D/deps.conf"; fi
 
 # Paneles de cada widget que se pueden ocultar (clave de su config, sin el "show"); los visibles ocupan el hueco.
@@ -244,6 +270,7 @@ SETTINGS+=("corebar.showEac|bool|Barra · Botón Reboot EAC (si tienes eac-setup
 SETTINGS+=("core.fullscreen|bool|Dashboard · Pantalla completa" "corehud.fullscreen|bool|HUD · Pantalla completa")
 for p in "${PANELS_CORE[@]}"; do SETTINGS+=("core.show${p%%:*}|bool|Dashboard · ${p#*:}"); done
 for p in "${PANELS_HUD[@]}"; do SETTINGS+=("corehud.show${p%%:*}|bool|HUD · ${p#*:}"); done
+SETTINGS+=("corehud.extra|choice:ninguno,agentes,calendario,procesos,tareas|HUD · Widget extra")
 
 setting_get() {
     local v; v=$(get "$1")
@@ -252,6 +279,7 @@ setting_get() {
     mode) echo "${v:-core}" ;;
     pixelWall) echo "${v:-dusk}" ;;
     *.show*) echo "${v:-true}" ;;
+    corehud.extra) echo "${v:-ninguno}" ;;
     *.fullscreen) echo "${v:-false}" ;;
     colorful | borderless) echo "${v:-false}" ;;
     *) echo "$v" ;;
@@ -262,6 +290,7 @@ setting_set() {
     *.fullscreen) set_ "$1" "$2"; reconfigure ;;
     mode | pixelWall) set_ "$1" "$2"; apply_mode ;;
     *.show*) set_ "$1" "$2"; live_config "org.nico.${1%%.*}" "${1#*.}" "$2" ;;
+    corehud.extra) set_ "$1" "$2"; live_config org.nico.corehud extra "'$2'" ;;
     colorful) set_ colorful "$2"; live_config 'org.nico.core(hud|bar)?' colorful "$2" ;;
     borderless) set_ borderless "$2"; live_config 'org.nico.core(hud)?' borderless "$2" ;;
     *) "$ROOT/core-ctl" "$1" "$2" ;;

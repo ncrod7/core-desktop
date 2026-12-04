@@ -18,5 +18,6 @@
     <entry name="showOpencode" type="Bool"><default>true</default></entry>
     <entry name="showCodex" type="Bool"><default>true</default></entry>
     <entry name="showTop" type="Bool"><default>true</default></entry>
+    <entry name="extra" type="String"><default>ninguno</default></entry>
   </group>
 </kcfg>

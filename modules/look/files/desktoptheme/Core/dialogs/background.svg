@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="104" height="18" viewBox="0 0 104 18">
+<style id="current-color-scheme">.ColorScheme-Text{color:#e6e6e6}.ColorScheme-Background{color:#000000}</style>
+<g id="topleft"><rect x="0" y="0" width="6" height="6" class="ColorScheme-Background" fill="currentColor"/><rect x="0" y="0" width="6" height="1" class="ColorScheme-Text" fill="currentColor" opacity="1"/><rect x="0" y="1" width="1" height="5" class="ColorScheme-Text" fill="currentColor" opacity="1"/></g>
+<g id="top"><rect x="6" y="0" width="6" height="6" class="ColorScheme-Background" fill="currentColor"/><rect x="6" y="0" width="6" height="1" class="ColorScheme-Text" fill="currentColor" opacity="0.25"/></g>
+<g id="topright"><rect x="12" y="0" width="6" height="6" class="ColorScheme-Background" fill="currentColor"/><rect x="12" y="0" width="6" height="1" class="ColorScheme-Text" fill="currentColor" opacity="1"/><rect x="17" y="1" width="1" height="5" class="ColorScheme-Text" fill="currentColor" opacity="1"/></g>
+<g id="left"><rect x="0" y="6" width="6" height="6" class="ColorScheme-Background" fill="currentColor"/><rect x="0" y="6" width="1" height="6" class="ColorScheme-Text" fill="currentColor" opacity="0.25"/></g>
+<g id="center"><rect x="6" y="6" width="6" height="6" class="ColorScheme-Background" fill="currentColor"/></g>
+<g id="right"><rect x="12" y="6" width="6" height="6" class="ColorScheme-Background" fill="currentColor"/><rect x="17" y="6" width="1" height="6" class="ColorScheme-Text" fill="currentColor" opacity="0.25"/></g>
+<g id="bottomleft"><rect x="0" y="12" width="6" height="6" class="ColorScheme-Background" fill="currentColor"/><rect x="0" y="12" width="1" height="5" class="ColorScheme-Text" fill="currentColor" opacity="1"/><rect x="0" y="17" width="6" height="1" class="ColorScheme-Text" fill="currentColor" opacity="1"/></g>
+<g id="bottom"><rect x="6" y="12" width="6" height="6" class="ColorScheme-Background" fill="currentColor"/><rect x="6" y="17" width="6" height="1" class="ColorScheme-Text" fill="currentColor" opacity="0.25"/></g>
+<g id="bottomright"><rect x="12" y="12" width="6" height="6" class="ColorScheme-Background" fill="currentColor"/><rect x="17" y="12" width="1" height="5" class="ColorScheme-Text" fill="currentColor" opacity="1"/><rect x="12" y="17" width="6" height="1" class="ColorScheme-Text" fill="currentColor" opacity="1"/></g>
+<rect id="hint-top-margin" x="40" y="0" width="1" height="12" fill="none"/>
+<rect id="hint-bottom-margin" x="56" y="0" width="1" height="12" fill="none"/>
+<rect id="hint-left-margin" x="72" y="0" width="12" height="1" fill="none"/>
+<rect id="hint-right-margin" x="88" y="0" width="12" height="1" fill="none"/>
+</svg>

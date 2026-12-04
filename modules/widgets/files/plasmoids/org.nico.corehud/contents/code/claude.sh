@@ -25,6 +25,10 @@ END {
     printf "CLAUDE %d %d %d %d %d\n", n["cli"], n["vs"], n["desk"], t["code"], t["desk"]
 }')
 echo "$procs"
+# LIMITS <% 5 h> <reinicio 5 h, epoch> <% 7 d> <reinicio 7 d>: lo guarda claude-status.sh desde la línea de estado.
+s=${XDG_CACHE_HOME:-$HOME/.cache}/core-desktop/claude-status.json
+[ -f "$s" ] && jq -r 'def t: if type == "number" then . elif type == "string" then (try (sub("\\.[0-9]+"; "") | sub("\\+00:00$"; "Z") | fromdateiso8601) catch 0) else 0 end;
+    .rate_limits as $r | "LIMITS \($r.five_hour.used_percentage // -1) \($r.five_hour.resets_at // 0 | t) \($r.seven_day.used_percentage // -1) \($r.seven_day.resets_at // 0 | t)"' "$s" 2>/dev/null
 # Sin el programa abierto la mascota duerme: no hace falta leer la sesión.
 case $procs in "CLAUDE 0 0 0 "*) echo "SESSION 99999 none - 0 0 default 0 none -"; exit 0 ;; esac
 
