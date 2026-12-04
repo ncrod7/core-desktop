@@ -19,6 +19,19 @@ set_() {
     echo "$1=$2" >>"$STATE_FILE"
 }
 
+# Aplica el acento al esquema. Plasma pinta con él el fondo de la selección y Darkly deja encima el texto normal:
+# con un acento claro (el blanco, p. ej.) no se lee, así que la selección vuelve a gris oscuro y el acento queda en el foco.
+apply_accent() {
+    plasma-apply-colorscheme -a "$1" >/dev/null || return 0
+    local r=$((16#${1:1:2})) g=$((16#${1:3:2})) b=$((16#${1:5:2})) k
+    ((r * 299 + g * 587 + b * 114 > 150000)) || return 0
+    for k in BackgroundNormal=44,44,44 BackgroundAlternate=30,30,30 ForegroundNormal=255,255,255 ForegroundActive=255,255,255 ForegroundInactive=200,200,200; do
+        kwriteconfig6 --file kdeglobals --group Colors:Selection --key "${k%%=*}" "${k#*=}"
+    done
+    # Avisa a las aplicaciones abiertas de que cambió la paleta (PaletteChanged = 0).
+    dbus-send --type=signal /KGlobalSettings org.kde.KGlobalSettings.notifyChange int32:0 int32:0
+}
+
 # Guarda una sola vez el original de cada ruta (relativa a $HOME) antes de pisarla.
 backup() {
     local b=$STATE/backup/$MOD p
@@ -119,7 +132,7 @@ disable)
     for m in "$@"; do (load "$m"; log "quitando $m"; remove); set_ "$m" off; done ;;
 apply)
     for m in "${ORDER[@]}"; do [[ $(get "$m") == on ]] && (load "$m"; log "aplicando $m"; apply); done
-    a=$(get accent); [[ -n $a ]] && plasma-apply-colorscheme -a "$a" >/dev/null
+    a=$(get accent); [[ -n $a ]] && apply_accent "$a"
     true ;;
 update)
     [[ -d $ROOT/.git ]] || die "$ROOT no es un clon de git"
@@ -142,7 +155,7 @@ update-apply)
         fi
         (load "$m"; log "aplicando $m"; apply) || log "falló $m"
     done
-    a=$(get accent); [[ -z $a ]] || plasma-apply-colorscheme -a "$a" >/dev/null || true
+    a=$(get accent); [[ -z $a ]] || apply_accent "$a"
     # Refresca los lanzadores (y añade el del instalador a quien instaló antes de que existiera).
     if [[ -f ~/.local/share/applications/core-settings.desktop ]]; then
         sed "s|@ROOT@|$ROOT|g" "$ROOT/settings/core-settings.desktop" >~/.local/share/applications/core-settings.desktop
@@ -180,7 +193,7 @@ mode)
 accent)
     (($#)) || { get accent; exit; }
     [[ $1 =~ ^#[0-9a-fA-F]{6}$ ]] || die "color no válido: $1 (usa #rrggbb)"
-    plasma-apply-colorscheme -a "$1" >/dev/null; set_ accent "$1" ;;
+    apply_accent "$1"; set_ accent "$1" ;;
 city)
     (($#)) || { get city; exit; }
     r=$(curl -fsG https://geocoding-api.open-meteo.com/v1/search --data-urlencode "name=$*" -d count=1 -d language=es |

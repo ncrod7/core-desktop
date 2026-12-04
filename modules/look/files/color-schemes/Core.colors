@@ -110,8 +110,8 @@ DecorationFocus=200,200,200
 DecorationHover=255,255,255
 
 [Colors:Selection]
-BackgroundNormal=58,58,58
-BackgroundAlternate=44,44,44
+BackgroundNormal=44,44,44
+BackgroundAlternate=30,30,30
 ForegroundActive=255,255,255
 ForegroundInactive=200,200,200
 ForegroundLink=255,255,255
@@ -120,7 +120,7 @@ ForegroundNeutral=225,205,150
 ForegroundNormal=255,255,255
 ForegroundPositive=180,215,180
 ForegroundVisited=210,210,210
-DecorationFocus=140,140,140
+DecorationFocus=255,255,255
 DecorationHover=255,255,255
 
 [General]

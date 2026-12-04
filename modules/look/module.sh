@@ -8,9 +8,13 @@ kr() { kreadconfig6 --file "$1" --group "$2" --key "$3"; }
 kw() { kwriteconfig6 --file "$1" --group "$2" --key "$3" "$4"; }
 
 apply() {
-    mkdir -p ~/.local/share/color-schemes ~/.local/share/aurorae/themes
+    mkdir -p ~/.local/share/color-schemes ~/.local/share/aurorae/themes ~/.local/share/icons
     [[ -d $D/color-schemes ]] && cp -a "$D/color-schemes/." ~/.local/share/color-schemes/
     [[ -d $D/aurorae ]] && cp -a "$D/aurorae/." ~/.local/share/aurorae/themes/
+    [[ -d $D/icons ]] && cp -a "$D/icons/." ~/.local/share/icons/
+    [[ -d $D/desktoptheme ]] && mkdir -p ~/.local/share/plasma/desktoptheme && cp -a "$D/desktoptheme/." ~/.local/share/plasma/desktoptheme/
+    # Estilo de Darkly: esquinas rectas, opaco y sin sombras, como los widgets.
+    if [[ -f $D/darklyrc ]]; then backup .config/darklyrc; cp "$D/darklyrc" ~/.config/darklyrc; fi
     plasma-apply-colorscheme "$COLORSCHEME" >/dev/null || true
     plasma-apply-desktoptheme "$PLASMA_THEME" >/dev/null || true
     plasma-apply-cursortheme "$CURSOR" >/dev/null || true
@@ -27,6 +31,7 @@ apply() {
 }
 
 remove() {
+    restore
     plasma-apply-colorscheme BreezeDark >/dev/null || true
     plasma-apply-desktoptheme default >/dev/null || true
     plasma-apply-cursortheme breeze_cursors >/dev/null || true
@@ -36,6 +41,7 @@ remove() {
     for k in "${FONT_KEYS[@]}"; do kwriteconfig6 --file kdeglobals --group "${k%/*}" --key "${k#*/}" --delete; done
     kw kwinrc org.kde.kdecoration2 library org.kde.breeze
     kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key theme --delete
+    rm -rf ~/.local/share/icons/Core ~/.local/share/plasma/desktoptheme/Core
     qdbus6 org.kde.KWin /KWin reconfigure >/dev/null 2>&1 || true
 }
 
@@ -104,7 +110,7 @@ setting_set() {
     accent) "$ROOT/core-ctl" accent "$2" ;;
     ColorScheme)
         plasma-apply-colorscheme "$2" >/dev/null
-        local a; a=$(get accent); [[ -z $a ]] || plasma-apply-colorscheme -a "$a" >/dev/null ;;
+        local a; a=$(get accent); [[ -z $a ]] || apply_accent "$a" ;;
     *)
         local k f; k=$(font_key "$1"); f=$(kr kdeglobals General "$k")
         [[ -n $f ]] || f="Noto Sans,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
