@@ -130,7 +130,7 @@ Item {
                         readonly property real v: [zen.r.cpu, zen.r.mem, zen.r.disk][index]
                         anchors.right: parent.right
                         spacing: 16 * zen.u
-                        Mono { text: meterRow.modelData; color: zen.r.dim; font.pixelSize: 13 * zen.u; anchors.verticalCenter: parent.verticalCenter }
+                        Mono { text: meterRow.modelData + (meterRow.index === 1 ? "  " + zen.r.memText : ""); color: zen.r.dim; font.pixelSize: 13 * zen.u; anchors.verticalCenter: parent.verticalCenter }
                         // Barra de 20 segmentos, como los píxeles de Doto.
                         Row {
                             spacing: 3 * zen.u
@@ -216,6 +216,7 @@ Item {
         id: dm
         property string label
         property real value
+        property string extra
         spacing: 14 * zen.u
         Row {
             spacing: 7 * zen.u
@@ -229,7 +230,7 @@ Item {
                 }
             }
         }
-        Mono { text: dm.label + "  " + Math.round(dm.value * 100) + "%"; color: zen.r.dim; font.pixelSize: 13 * zen.u }
+        Mono { text: dm.label + "  " + Math.round(dm.value * 100) + "%" + (dm.extra ? "  " + dm.extra : ""); color: zen.r.dim; font.pixelSize: 13 * zen.u }
     }
     Component {
         id: dots
@@ -275,7 +276,7 @@ Item {
                         Mono { text: zen.r.wCond; color: zen.r.dim; font.pixelSize: 13 * zen.u }
                     }
                     DotMeter { label: "cpu"; value: zen.r.cpu; anchors.bottom: parent.bottom }
-                    DotMeter { label: "ram"; value: zen.r.mem; anchors.bottom: parent.bottom }
+                    DotMeter { label: "ram"; value: zen.r.mem; extra: zen.r.memText; anchors.bottom: parent.bottom }
                 }
             }
             Row {
@@ -478,7 +479,7 @@ Item {
                                 Item {
                                     width: parent.width; height: syName.height
                                     Mono { id: syName; text: sy.modelData; color: zen.soft; font.pixelSize: 11 * zen.u }
-                                    Mono { anchors.right: parent.right; text: Math.round(sy.v * 100) + "%"; font.pixelSize: 11 * zen.u; font.letterSpacing: 1 * zen.u }
+                                    Mono { anchors.right: parent.right; text: (sy.index === 1 ? zen.r.memText + "  " : "") + Math.round(sy.v * 100) + "%"; font.pixelSize: 11 * zen.u; font.letterSpacing: 1 * zen.u }
                                 }
                                 Blocks { width: parent.width; value: sy.v }
                             }

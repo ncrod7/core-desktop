@@ -1,4 +1,5 @@
 import QtQuick
+import org.kde.plasma.plasma5support as P5Support
 
 // HUD en los modos minimalistas: sistema, música y previsión. Mismas reglas que el Zen del Dashboard:
 // nada en bucle, solo transiciones cortas al cambiar un dato.
@@ -46,6 +47,285 @@ Item {
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             onClicked: press.clicked()
+        }
+    }
+
+    // ================= hueco extra (ajuste corehud.extra) =================
+    // Un widget del HUD core redibujado con las formas del modo: punto en dots, cuadrado en el resto.
+    readonly property string extra: ["agentes", "calendario", "procesos", "tareas"].indexOf(r.cfg.extra) >= 0 ? r.cfg.extra : ""
+    readonly property string extraTitle: extra
+    component Mark: Rectangle {
+        property bool on
+        property real size: 9 * zen.u
+        width: size; height: size
+        radius: zen.mode === "dots" ? width / 2 : 0
+        color: on ? zen.r.ink : zen.alpha(zen.r.ink, 0.16)
+    }
+    component Extra: Loader {
+        sourceComponent: ({ agentes: agentsView, calendario: calendarView, procesos: topView, tareas: todosView })[zen.extra] || null
+    }
+
+    // Las tareas y la nota son del Dashboard: se leen y escriben en su config a través de plasmashell.
+    property var dash: ({ note: "", todos: [] })
+    function dashRun(body) {
+        const js = "desktops().forEach(function (c) { c.widgets().forEach(function (w) { if (w.type !== 'org.nico.core') return; "
+            + "w.currentConfigGroup = ['General']; " + body
+            + " print(JSON.stringify({ note: w.readConfig('note', ''), todos: [].concat(w.readConfig('todos', [])) })) }) })"
+        dashIo.connectSource("qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript '" + js.replace(/'/g, "'\\''") + "'")
+    }
+    function toggleTodo(i) {
+        dashRun("var t = [].concat(w.readConfig('todos', [])); t[" + i + "] = (t[" + i + "][0] === '1' ? '0' : '1') + t[" + i + "].slice(1); "
+            + "w.writeConfig('todos', t); w.reloadConfig();")
+    }
+    function addTodo(text) {
+        dashRun("w.writeConfig('todos', [].concat(w.readConfig('todos', [])).concat(['0|' + " + JSON.stringify(text) + "])); w.reloadConfig();")
+    }
+    P5Support.DataSource {
+        id: dashIo
+        engine: "executable"
+        onNewData: (src, data) => {
+            const last = data.stdout.trim().split("\n").pop()
+            try { if (last) zen.dash = JSON.parse(last) } catch (e) {}
+            disconnectSource(src)
+        }
+    }
+    Timer { interval: 5000; repeat: true; triggeredOnStart: true; running: zen.extra === "tareas"; onTriggered: zen.dashRun("") }
+
+    Component {
+        id: calendarView
+        Column {
+            id: cal
+            property date today: new Date()
+            readonly property date first: new Date(today.getFullYear(), today.getMonth(), 1)
+            readonly property int lead: (first.getDay() + 6) % 7
+            readonly property int days: new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate()
+            readonly property real cell: width / 7
+            spacing: 8 * zen.u
+            Timer { interval: 60000; repeat: true; running: true; onTriggered: cal.today = new Date() }
+            Mono { text: cal.today.toLocaleDateString(Qt.locale(), "MMMM yyyy"); font.pixelSize: 13 * zen.u }
+            Grid {
+                columns: 7
+                Repeater {
+                    model: 7 + cal.lead + cal.days
+                    delegate: Item {
+                        id: day
+                        required property int index
+                        readonly property int n: index - 7 - cal.lead + 1
+                        readonly property bool isToday: n === cal.today.getDate()
+                        width: cal.cell; height: cal.cell * 0.8
+                        Rectangle {
+                            anchors.centerIn: parent
+                            visible: day.isToday
+                            width: Math.min(parent.width, parent.height) * 0.9; height: width
+                            radius: zen.mode === "dots" ? width / 2 : 0
+                            color: zen.r.colorful ? zen.r.accent : zen.r.ink
+                        }
+                        Mono {
+                            anchors.centerIn: parent
+                            text: day.index < 7 ? "LMXJVSD"[day.index] : day.n > 0 ? day.n : ""
+                            color: day.isToday ? zen.r.bg : day.index < 7 || day.index % 7 > 4 ? zen.soft : zen.r.ink
+                            style: Text.Normal
+                            font.pixelSize: 12 * zen.u; font.letterSpacing: 0
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Component {
+        id: topView
+        Column {
+            id: tv
+            spacing: 10 * zen.u
+            Repeater {
+                model: zen.r.topProcs.slice(0, 6)
+                delegate: Column {
+                    id: pr
+                    required property var modelData
+                    readonly property real v: modelData.rss / Math.max(1, zen.r.topProcs[0].rss)
+                    width: tv.width
+                    spacing: 4 * zen.u
+                    Item {
+                        width: parent.width; height: prName.height
+                        Mono { id: prName; width: parent.width * 0.7; text: pr.modelData.name; font.pixelSize: 12 * zen.u; font.letterSpacing: 1 * zen.u }
+                        Mono { anchors.right: parent.right; text: (pr.modelData.rss / 1073741824).toFixed(1) + " GB"; color: zen.soft; font.pixelSize: 12 * zen.u; font.letterSpacing: 1 * zen.u }
+                    }
+                    Row {
+                        spacing: 4 * zen.u
+                        Repeater {
+                            model: Math.floor((tv.width + 4 * zen.u) / (13 * zen.u))
+                            delegate: Mark {
+                                required property int index
+                                on: index < Math.max(1, Math.round(pr.v * Math.floor((tv.width + 4 * zen.u) / (13 * zen.u))))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Component {
+        id: todosView
+        Column {
+            id: td
+            spacing: 10 * zen.u
+            Repeater {
+                model: zen.dash.todos
+                delegate: Row {
+                    id: todo
+                    required property string modelData
+                    required property int index
+                    readonly property bool done: modelData[0] === "1"
+                    spacing: 12 * zen.u
+                    Mark { on: todo.done; anchors.verticalCenter: parent.verticalCenter }
+                    Mono {
+                        width: td.width - 30 * zen.u
+                        text: todo.modelData.slice(2)
+                        color: todo.done ? zen.soft : zen.r.ink
+                        font.strikeout: todo.done
+                        font.pixelSize: 12 * zen.u; font.letterSpacing: 1 * zen.u
+                        MouseArea { anchors.fill: parent; anchors.leftMargin: -30 * zen.u; cursorShape: Qt.PointingHandCursor; onClicked: zen.toggleTodo(todo.index) }
+                    }
+                }
+            }
+            TextInput {
+                id: newTodo
+                width: td.width
+                color: zen.r.ink
+                font.family: zen.r.mono; font.pixelSize: 12 * zen.u; font.letterSpacing: 1 * zen.u
+                onAccepted: if (text.trim()) { zen.addTodo(text.trim()); text = "" }
+                Mono { visible: !newTodo.text && !newTodo.activeFocus; text: "+ nueva tarea"; color: zen.soft; font.pixelSize: 12 * zen.u; font.letterSpacing: 1 * zen.u }
+            }
+            Mono {
+                width: td.width
+                visible: text !== ""
+                text: zen.dash.note
+                color: zen.soft
+                font.pixelSize: 12 * zen.u; font.letterSpacing: 1 * zen.u
+                font.capitalization: Font.MixedCase
+                wrapMode: Text.Wrap; maximumLineCount: 4
+            }
+        }
+    }
+    // Barra de marcas con etiqueta y valor: contexto y límites de uso de los agentes.
+    component Meter: Column {
+        id: meter
+        property string label
+        property string value
+        property real level
+        readonly property real cell: 12 * zen.u
+        readonly property int n: Math.max(1, Math.floor((width + 4 * zen.u) / (cell + 4 * zen.u)))
+        spacing: 6 * zen.u
+        Item {
+            width: parent.width; height: meterLabel.height
+            Mono { id: meterLabel; text: meter.label; color: zen.soft; font.pixelSize: 13 * zen.u; font.letterSpacing: 2 * zen.u }
+            Mono { anchors.right: parent.right; text: meter.value; font.pixelSize: 13 * zen.u; font.letterSpacing: 1 * zen.u }
+        }
+        Row {
+            spacing: 4 * zen.u
+            Repeater {
+                model: meter.n
+                delegate: Mark {
+                    required property int index
+                    size: meter.cell
+                    on: index < Math.round(Math.max(0, Math.min(1, meter.level)) * meter.n)
+                    color: on ? (zen.r.colorful ? zen.r.level(meter.level) : zen.r.ink) : zen.alpha(zen.r.ink, 0.22)
+                }
+            }
+        }
+    }
+    function tokens(n) { return n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : Math.round(n / 1000) + "k" }
+    // Tiempo hasta el reinicio de un límite (epoch en segundos).
+    function resetIn(at) {
+        const s = Math.max(0, at - Date.now() / 1000), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600)
+        return d ? d + "d " + h + "h" : h + "h " + Math.floor(s % 3600 / 60) + "m"
+    }
+    // Un agente: su mascota arriba y, debajo y a todo el ancho, modelo, contexto y (Claude) límites de 5 h y 7 días.
+    component Agent: Column {
+        id: agent
+        property alias mascot: pet
+        property bool wanted: true
+        readonly property var i: pet.info
+        readonly property real ctxWindow: pet.contextWindow(i.model)
+        // Un límite cuyo reinicio ya pasó está a cero hasta que la línea de estado traiga el nuevo.
+        readonly property bool fiveOk: i.five >= 0 && i.fiveAt > Date.now() / 1000
+        readonly property bool weekOk: i.week >= 0 && i.weekAt > Date.now() / 1000
+        visible: wanted && pet.installed
+        spacing: 12 * zen.u
+        Item {
+            width: parent.width; height: 190 * zen.u
+            Mascot {
+                id: pet
+                anchors.centerIn: parent
+                scale: Math.min(parent.width / Math.max(1, implicitWidth), parent.height / Math.max(1, implicitHeight))
+                music: zen.r.playing; ink: zen.r.ink; dim: zen.r.dim; bg: zen.r.bg
+            }
+        }
+        Mono {
+            width: parent.width
+            text: (agent.i.model !== "-" ? agent.i.model.replace(/^claude-/, "") : pet.title) + (agent.i.mode !== "default" ? "  · " + agent.i.mode : "")
+            font.pixelSize: 14 * zen.u; font.letterSpacing: 2 * zen.u
+        }
+        Meter {
+            width: parent.width
+            label: "contexto"
+            level: agent.i.ctx / agent.ctxWindow
+            value: agent.i.ctx ? zen.tokens(agent.i.ctx) + "/" + zen.tokens(agent.ctxWindow) : "--"
+        }
+        Meter {
+            visible: agent.i.five >= 0
+            width: parent.width
+            label: "5 h" + (agent.fiveOk ? "  " + zen.resetIn(agent.i.fiveAt) : "")
+            level: agent.fiveOk ? agent.i.five / 100 : 0
+            value: agent.fiveOk ? Math.round(agent.i.five) + "%" : "0%"
+        }
+        Meter {
+            visible: agent.i.week >= 0
+            width: parent.width
+            label: "7 d" + (agent.weekOk ? "  " + zen.resetIn(agent.i.weekAt) : "")
+            level: agent.weekOk ? agent.i.week / 100 : 0
+            value: agent.weekOk ? Math.round(agent.i.week) + "%" : "0%"
+        }
+    }
+    Component {
+        id: agentsView
+        // Si no caben, se reducen todos por igual.
+        Item {
+            id: ag
+            Column {
+                anchors.top: parent.top; anchors.horizontalCenter: parent.horizontalCenter
+                width: ag.width
+                spacing: 28 * zen.u
+                transformOrigin: Item.Top
+                scale: Math.min(1, ag.height / Math.max(1, implicitHeight))
+                Agent {
+                    width: parent.width
+                    wanted: zen.r.cfg.showClaude
+                    mascot.title: "Claude"
+                    mascot.script: Qt.resolvedUrl("../code/claude.sh")
+                    mascot.fallbackDir: "clay"
+                    mascot.accent: zen.r.colorful ? zen.r.clay : zen.r.ink
+                }
+                Agent {
+                    width: parent.width
+                    wanted: zen.r.cfg.showOpencode
+                    mascot.title: "OpenCode"; mascot.header: "OPENCODE"
+                    mascot.script: Qt.resolvedUrl("../code/opencode.sh")
+                    mascot.dir: "ghost"; mascot.fluid: false; mascot.imageSize: Qt.size(144, 132)
+                    mascot.accent: zen.r.colorful ? "#5ec8e5" : zen.r.ink
+                    mascot.spinnerFrames: "◜◠◝◞◡◟"
+                    mascot.contextWindow: model => 200000
+                }
+                Agent {
+                    width: parent.width
+                    wanted: zen.r.cfg.showCodex
+                    mascot.title: "Codex"; mascot.header: "CODEX"
+                    mascot.script: Qt.resolvedUrl("../code/codex.sh")
+                    mascot.dir: "codex"; mascot.fluid: false; mascot.imageSize: Qt.size(144, 132)
+                    mascot.accent: zen.r.colorful ? "#9d8cff" : zen.r.ink
+                    mascot.spinnerFrames: "▖▘▝▗"
+                }
+            }
         }
     }
 
@@ -113,8 +393,9 @@ Item {
             Row {
                 id: cols
                 anchors.centerIn: parent
-                readonly property real colW: 470 * zen.u
-                spacing: 70 * zen.u
+                // Con el hueco extra son 4 columnas y 3 reglas: más estrechas para que quepan en 1920.
+                readonly property real colW: (zen.extra ? 380 : 470) * zen.u
+                spacing: (zen.extra ? 50 : 70) * zen.u
 
                 Module {
                     code: "01"; title: "sys"
@@ -208,6 +489,15 @@ Item {
                         }
                     }
                 }
+
+                Rectangle { visible: zen.extra !== ""; width: 1; height: cols.height; color: zen.r.rule }
+
+                Module {
+                    visible: zen.extra !== ""
+                    code: "04"; title: zen.extraTitle
+                    width: cols.colW
+                    Extra { width: parent.width; height: 420 * zen.u }
+                }
             }
         }
     }
@@ -255,9 +545,10 @@ Item {
                 anchors.centerIn: parent
                 spacing: dotsView.gap
                 Row {
+                    id: tiles
                     spacing: dotsView.gap
                     Tile { width: dotsView.tile; height: width; Ring { anchors.centerIn: parent; value: zen.r.cpu; label: "cpu" } }
-                    Tile { width: dotsView.tile; height: width; Ring { anchors.centerIn: parent; value: zen.r.mem; label: "ram" } }
+                    Tile { width: dotsView.tile; height: width; Ring { anchors.centerIn: parent; value: zen.r.mem; label: "ram  " + zen.r.memText } }
                     Tile {
                         width: dotsView.tile; height: width
                         Column {
@@ -268,9 +559,14 @@ Item {
                             Mono { anchors.horizontalCenter: parent.horizontalCenter; text: zen.r.wCond; font.pixelSize: 13 * zen.u }
                         }
                     }
+                    Tile {
+                        visible: zen.extra !== ""
+                        width: dotsView.tile; height: width
+                        Extra { anchors.fill: parent; anchors.margins: 44 * zen.u }
+                    }
                 }
                 Tile {
-                    width: dotsView.tile * 3 + dotsView.gap * 2; height: 260 * zen.u
+                    width: tiles.width; height: 260 * zen.u
                     Rectangle {
                         x: 44 * zen.u; y: 44 * zen.u
                         width: 14 * zen.u; height: width; radius: width / 2
@@ -457,9 +753,11 @@ Item {
     Component {
         id: pixel
         Item {
+          Row {
+            anchors.centerIn: parent
+            spacing: zen.gg
             // Columna de módulos sobre la misma rejilla que el Dashboard: anchos de 1 o 3 módulos, bordes alineados.
             Column {
-                anchors.centerIn: parent
                 spacing: zen.gg
 
                 Cell {
@@ -503,7 +801,7 @@ Item {
                             required property string modelData
                             required property int index
                             readonly property real v: [zen.r.cpu, zen.r.mem, Math.min(1, (parseInt(zen.r.temp) || 0) / 100)][index]
-                            label: modelData
+                            label: index === 1 ? "ram  " + zen.r.memText : modelData
                             Column {
                                 anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
                                 spacing: 3 * zen.px
@@ -541,6 +839,13 @@ Item {
                     }
                 }
             }
+            Cell {
+                visible: zen.extra !== ""
+                width: 2 * zen.gs + zen.gg; height: 3 * zen.gs + 2 * zen.gg
+                label: zen.extraTitle
+                Extra { anchors.fill: parent; anchors.topMargin: 8 * zen.px }
+            }
+          }
         }
     }
 }
