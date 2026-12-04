@@ -96,36 +96,98 @@ PlasmoidItem {
     // Menú de una ventana: foto de su estado al abrirlo; el índice persistente aguanta que otras se cierren.
     property var menuTask: null
     property Item menuAnchor: null
-    function openMenu(anchor, i, m) {
+    // Elemento del menú elegido con el teclado (-1: ninguno).
+    property int menuCursor: -1
+    // row es la fila del modelo: makePersistentModelIndex espera un número (con un QModelIndex actuaba sobre la fila 0).
+    function openMenu(anchor, row, m) {
         menuAnchor = anchor
-        menuTask = { at: tasks.makePersistentModelIndex(i), app: m.AppName || m.display || "", title: m.display || "",
+        menuCursor = -1
+        armed = ""
+        const same = []
+        for (let r = 0; r < tasks.count; r++)
+            if (m.AppId && tasks.data(tasks.makeModelIndex(r), TaskManager.AbstractTasksModel.AppId) === m.AppId)
+                same.push(tasks.makePersistentModelIndex(r))
+        menuTask = { at: tasks.makePersistentModelIndex(row), app: m.AppName || m.display || "", title: m.display || "",
             minimized: m.IsMinimized === true, maximized: m.IsMaximized === true, above: m.IsKeepAbove === true,
-            full: m.IsFullScreen === true, closable: m.IsClosable !== false, minimizable: m.IsMinimizable !== false,
-            maximizable: m.IsMaximizable !== false, newInstance: m.CanLaunchNewInstance === true,
-            allDesktops: m.IsOnAllVirtualDesktops === true }
+            below: m.IsKeepBelow === true, full: m.IsFullScreen === true, noBorder: m.HasNoBorder === true,
+            closable: m.IsClosable !== false, minimizable: m.IsMinimizable !== false, maximizable: m.IsMaximizable !== false,
+            movable: m.IsMovable !== false, resizable: m.IsResizable !== false, fullable: m.IsFullScreenable !== false,
+            canNoBorder: m.CanSetNoBorder === true, desktopsChangeable: m.IsVirtualDesktopsChangeable !== false,
+            newInstance: m.CanLaunchNewInstance === true, allDesktops: m.IsOnAllVirtualDesktops === true,
+            pid: m.AppPid || 0, same: same, browser: false, actions: [], icon: m.decoration || "", desktops: m.VirtualDesktops || [],
+            where: m.IsOnAllVirtualDesktops === true ? "todos" : (m.VirtualDesktops || []).map(d => pad(desktops.desktopIds.indexOf(d) + 1)).join(" ") }
+        loadActions(String(m.LauncherUrlWithoutIcon || ""))
+    }
+    // Acciones del .desktop (en navegadores, pestaña, ventana, incógnito y enlace copiado): llegan después de abrir el menú.
+    // La marca del final identifica la petición: una respuesta de un menú anterior se descarta.
+    property string actionsKey: ""
+    // El diálogo no se redimensiona bien si el contenido crece estando abierto: se muestra cuando llegan las
+    // acciones o, si tardan, a los 400 ms sin ellas.
+    property bool menuReady: false
+    Timer { id: menuWait; interval: 400; onTriggered: root.menuReady = true }
+    function loadActions(url) {
+        actionsKey = " #" + Date.now()
+        menuReady = false
+        if (!url) {
+            menuReady = true
+            return
+        }
+        menuWait.restart()
+        actionsSource.connectSource("sh " + shq(localScript("actions.sh")) + " " + shq(url) + actionsKey)
     }
     function menuItems(t) {
         if (!t)
             return []
         const items = [
-            { text: t.minimized ? "Restaurar" : "Minimizar", on: t.minimizable, run: () => tasks.requestToggleMinimized(t.at) },
-            { text: t.maximized ? "Desmaximizar" : "Maximizar", on: t.maximizable, run: () => tasks.requestToggleMaximized(t.at) },
-            { text: "Pantalla completa", checked: t.full, run: () => tasks.requestToggleFullScreen(t.at) },
-            { text: "Mantener encima", checked: t.above, run: () => tasks.requestToggleKeepAbove(t.at) },
-            { text: "Mover", run: () => tasks.requestMove(t.at) },
-            { text: "Redimensionar", run: () => tasks.requestResize(t.at) },
-            { sep: true }]
+            { kind: "label", on: false, text: "ventana" },
+            { kind: "tool", icon: "min", text: t.minimized ? "Restaurar" : "Minimizar", on: t.minimizable, checked: t.minimized, run: () => tasks.requestToggleMinimized(t.at) },
+            { kind: "tool", icon: "max", text: t.maximized ? "Desmaximizar" : "Maximizar", on: t.maximizable, checked: t.maximized, run: () => tasks.requestToggleMaximized(t.at) },
+            { kind: "tool", icon: "full", text: "Pantalla completa", on: t.fullable, checked: t.full, run: () => tasks.requestToggleFullScreen(t.at) },
+            { kind: "tool", icon: "above", text: "Mantener encima", checked: t.above, run: () => tasks.requestToggleKeepAbove(t.at) },
+            { kind: "tool", icon: "below", text: "Mantener debajo", checked: t.below, run: () => tasks.requestToggleKeepBelow(t.at) },
+            { kind: "tool", icon: "noborder", text: "Sin bordes", on: t.canNoBorder, checked: t.noBorder, run: () => tasks.requestToggleNoBorder(t.at) },
+            { kind: "hint", on: false },
+            { kind: "half", icon: "move", text: "Mover", on: t.movable, run: () => tasks.requestMove(t.at) },
+            { kind: "half", icon: "resize", short: "tamaño", text: "Redimensionar", on: t.resizable, run: () => tasks.requestResize(t.at) },
+            { sep: true },
+            { kind: "label", on: false, text: "escritorio" }]
         desktops.desktopIds.forEach((id, i) => {
-            if (id !== desktops.currentDesktop)
-                items.push({ text: "Enviar al escritorio " + pad(i + 1), run: () => tasks.requestVirtualDesktops(t.at, [id]) })
+            const here = t.desktops.indexOf(id) >= 0 && !t.allDesktops
+            items.push({ kind: "desk", short: pad(i + 1), text: here ? "Está en el " + pad(i + 1) : "Enviar al " + pad(i + 1),
+                on: t.desktopsChangeable && !here, checked: here, run: () => tasks.requestVirtualDesktops(t.at, [id]) })
         })
-        items.push({ text: "En todos los escritorios", checked: t.allDesktops,
+        items.push({ kind: "desk", short: "+", text: "Enviar a un escritorio nuevo", on: t.desktopsChangeable, run: () => tasks.requestNewVirtualDesktop(t.at) })
+        items.push({ kind: "desk", short: "todos", text: t.allDesktops ? "Solo en este escritorio" : "En todos los escritorios",
+            on: t.desktopsChangeable, checked: t.allDesktops,
             run: () => tasks.requestVirtualDesktops(t.at, t.allDesktops ? [desktops.currentDesktop] : []) })
         items.push({ sep: true })
-        if (t.newInstance)
+        if (t.actions.length) {
+            items.push({ kind: "label", on: false, text: t.browser ? "navegador" : "aplicación" })
+            // Nueva pestaña de verdad: activa esa ventana y pulsa Ctrl+T (29 = Ctrl izquierdo, 20 = T).
+            t.actions.forEach(a => items.push({ text: a.name, run: a.keys
+                ? () => { tasks.requestActivate(t.at); root.run("sleep 0.3; ydotool key 29:1 20:1 20:0 29:0") }
+                : () => root.run(a.cmd) }))
+            items.push({ sep: true })
+        } else if (t.newInstance)
             items.push({ text: "Abrir otra ventana", run: () => tasks.requestNewInstance(t.at) })
+        if (t.same.length > 1)
+            items.push({ text: "Cerrar las " + t.same.length + " ventanas", danger: true, run: () => t.same.forEach(i => tasks.requestClose(i)) })
         items.push({ text: "Cerrar", on: t.closable, danger: true, run: () => tasks.requestClose(t.at) })
+        // Para una aplicación colgada: mata el proceso, con un segundo clic de confirmación.
+        if (t.pid > 0)
+            items.push({ text: armed === "kill" ? "¿Seguro? Forzar cierre" : "Forzar cierre", danger: true, keep: armed !== "kill",
+                run: () => { if (armed !== "kill") { armed = "kill"; disarm.restart() } else root.run("kill -KILL " + t.pid) } })
         return items
+    }
+    // Mueve el cursor del teclado al siguiente elemento usable (dir = 1 o -1).
+    function moveCursor(list, dir) {
+        for (let k = 1; k <= list.length; k++) {
+            const i = ((menuCursor < 0 && dir < 0 ? 0 : menuCursor) + dir * k + list.length) % list.length
+            if (!list[i].sep && list[i].on !== false) {
+                menuCursor = i
+                return
+            }
+        }
     }
 
     Connections {
@@ -137,6 +199,29 @@ PlasmoidItem {
         id: runner
         engine: "executable"
         onNewData: (source, data) => disconnectSource(source)
+    }
+    P5Support.DataSource {
+        id: actionsSource
+        engine: "executable"
+        onNewData: (source, data) => {
+            disconnectSource(source)
+            if (!root.menuTask || !source.endsWith(root.actionsKey) || root.menuReady)
+                return
+            const acts = []
+            let browser = false
+            data.stdout.split("\n").forEach(l => {
+                const p = l.split("\t")
+                if (p[0] === "KIND browser")
+                    browser = true
+                else if (p[0] === "NEWTAB")
+                    acts.push({ name: "Nueva pestaña", keys: true })
+                else if (p[0] === "ACT" && p.length === 3)
+                    acts.push({ name: p[1], cmd: p[2] })
+            })
+            root.menuTask = Object.assign({}, root.menuTask, { browser: browser, actions: acts })
+            menuWait.stop()
+            root.menuReady = true
+        }
     }
     P5Support.DataSource {
         id: appsSource
@@ -249,7 +334,8 @@ PlasmoidItem {
         PlasmaCore.ToolTipArea {
             anchors.fill: parent
             active: cell.tip !== "" && root.menuTask === null
-            mainText: cell.tip
+            // Texto secundario: la ficha sale pequeña y discreta.
+            subText: cell.tip
             MouseArea {
                 id: cellMouse
                 anchors.fill: parent
@@ -376,8 +462,8 @@ PlasmoidItem {
                 width: Math.min(implicitWidth, 200)
                 window: true
                 text: name.replace(/ (Web )?Browser$/, "")
-                tip: model.display && model.display !== name ? model.display + "\n" + name : name
-                onRightClicked: root.openMenu(task, tasks.makeModelIndex(index), model)
+                tip: model.display && model.display !== name ? model.display : ""
+                onRightClicked: root.openMenu(task, index, model)
                 active: model.IsActive === true
                 muted: model.IsMinimized === true
                 alert: model.IsDemandingAttention === true
@@ -402,79 +488,11 @@ PlasmoidItem {
             type: PlasmaCore.Dialog.PopupMenu
             flags: Qt.WindowStaysOnTopHint
             hideOnWindowDeactivate: true
-            visible: root.menuTask !== null
-            onVisibleChanged: visible ? requestActivate() : root.menuTask = null
+            visible: root.menuTask !== null && root.menuReady
+            // Oculto mientras se cargan las acciones de otro menú (menuReady falso) no es cerrarlo.
+            onVisibleChanged: if (visible) requestActivate(); else if (root.menuReady) root.menuTask = null
 
-            mainItem: Rectangle {
-                width: 280
-                height: menuColumn.implicitHeight + 12
-                color: root.bg
-                border.color: root.shade(0.6)
-                border.width: 1
-                focus: true
-                Keys.onEscapePressed: root.menuTask = null
-
-                Column {
-                    id: menuColumn
-                    x: 6; y: 6
-                    width: parent.width - 12
-                    Column {
-                        width: parent.width
-                        leftPadding: 8; topPadding: 4; bottomPadding: 8
-                        spacing: 3
-                        Label { width: parent.width - 16; text: root.menuTask ? root.menuTask.app : "" }
-                        Label {
-                            width: parent.width - 16
-                            text: root.menuTask ? root.menuTask.title : ""
-                            color: root.dim
-                            font.pixelSize: 10
-                            font.capitalization: Font.MixedCase
-                            font.letterSpacing: 0
-                        }
-                    }
-                    Rectangle { width: parent.width; height: 1; color: root.rule }
-                    Repeater {
-                        model: root.menuItems(root.menuTask)
-                        delegate: Item {
-                            id: entry
-                            required property var modelData
-                            readonly property bool usable: modelData.on !== false
-                            readonly property bool hot: usable && !modelData.sep && entryMouse.containsMouse
-                            width: menuColumn.width
-                            height: modelData.sep ? 9 : 26
-                            Rectangle { visible: entry.modelData.sep === true; anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: 1; color: root.rule }
-                            Rectangle {
-                                anchors.fill: parent
-                                anchors.topMargin: 1; anchors.bottomMargin: 1
-                                visible: entry.hot
-                                color: entry.modelData.danger ? root.alert : root.accent
-                            }
-                            Label {
-                                visible: !entry.modelData.sep
-                                anchors.verticalCenter: parent.verticalCenter
-                                x: 8
-                                text: entry.modelData.text || ""
-                                color: entry.hot ? root.bg : !entry.usable ? root.dim : entry.modelData.danger ? root.alert : root.ink
-                            }
-                            Label {
-                                anchors.verticalCenter: parent.verticalCenter
-                                anchors.right: parent.right
-                                anchors.rightMargin: 8
-                                text: entry.modelData.checked ? "●" : ""
-                                color: entry.hot ? root.bg : root.accent
-                            }
-                            MouseArea {
-                                id: entryMouse
-                                anchors.fill: parent
-                                enabled: entry.usable && !entry.modelData.sep
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: { entry.modelData.run(); root.menuTask = null }
-                            }
-                        }
-                    }
-                }
-            }
+            mainItem: WindowMenu { theme: root }
         }
 
         // ---------- launcher ----------
