@@ -175,8 +175,8 @@ def set_wallpaper(path):
     js = ("desktops().forEach(function (d) { d.wallpaperPlugin = 'org.kde.image';"
           " d.currentConfigGroup = ['Wallpaper', 'org.kde.image', 'General'];"
           f" d.writeConfig('Image', 'file://{path}'); d.writeConfig('FillMode', 2) }})")
-    subprocess.run(["qdbus6", "org.kde.plasmashell", "/PlasmaShell", "org.kde.PlasmaShell.evaluateScript", js],
-                   stdout=subprocess.DEVNULL, check=False)
+    return subprocess.run(["qdbus6", "org.kde.plasmashell", "/PlasmaShell", "org.kde.PlasmaShell.evaluateScript", js],
+                          stdout=subprocess.DEVNULL, check=False).returncode == 0
 
 
 def test():
@@ -204,12 +204,15 @@ def main():
         tmp = path.with_suffix(".tmp")
         render(scene, e, sun).save(tmp, "PNG")
         tmp.replace(path)
-        # Plasma solo recarga si cambia la ruta: un fichero por estado y se borran los viejos.
-        for old in OUT.glob("*.png"):
-            if old != path:
-                old.unlink()
-        if "--apply" in sys.argv:
-            set_wallpaper(path)
+    # Al iniciar sesión el timer puede adelantarse a plasmashell: se le espera hasta un minuto y, si aun así no
+    # se pudo poner, se conservan los viejos, porque Plasma pone su fondo por defecto si el suyo ya no existe.
+    if "--apply" in sys.argv and not any(set_wallpaper(path) or time.sleep(3) for _ in range(20)):
+        print(path)
+        return
+    # Plasma solo recarga si cambia la ruta: un fichero por estado y se borran los viejos.
+    for old in OUT.glob("*.png"):
+        if old != path:
+            old.unlink()
     print(path)
 
 
