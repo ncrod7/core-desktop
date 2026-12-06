@@ -296,6 +296,13 @@ PlasmoidItem {
     component Cell: Rectangle {
         id: cell
         property alias text: cellLabel.text
+        // Icono de PixelIcon delante del texto (vacío: sin icono).
+        property string icon
+        property color iconColor: cellLabel.color
+        property string family: root.mono
+        property int size: 11
+        property int weight: Font.Normal
+        readonly property bool hovered: cellMouse.containsMouse
         property bool active: false
         property bool muted: false
         property bool alert: false
@@ -305,17 +312,25 @@ PlasmoidItem {
         signal clicked()
         signal middleClicked()
         signal rightClicked()
-        implicitWidth: cellLabel.implicitWidth + 18
+        implicitWidth: cellLabel.implicitWidth + (icon ? cellIcon.width + 6 : 0) + 18
         implicitHeight: 20
         radius: root.mode === "dots" ? height / 2 : 0
         color: active ? root.accent : "transparent"
         border.width: root.mode === "instrument" || root.mode === "pixel" ? 0 : 1
         border.color: active ? root.accent : cellMouse.containsMouse ? root.ink : (alert ? root.ink : root.rule)
-        Label {
-            id: cellLabel
+        Row {
+            id: cellRow
             anchors.centerIn: parent
-            width: Math.min(implicitWidth, cell.width - 18)
-            color: cell.active ? root.bg : (cell.muted ? root.dim : root.ink)
+            spacing: 6
+            PixelIcon { id: cellIcon; visible: cell.icon !== ""; name: cell.icon; color: cell.iconColor; anchors.verticalCenter: parent.verticalCenter }
+            Label {
+                id: cellLabel
+                font.family: cell.family
+                font.pixelSize: cell.size
+                font.weight: cell.weight
+                width: Math.min(implicitWidth, cell.width - 18 - (cell.icon ? cellIcon.width + 6 : 0))
+                color: cell.active ? root.bg : (cell.muted ? root.dim : root.ink)
+            }
         }
         // Raya inferior: la ventana minimizada la pierde.
         Rectangle {
@@ -425,9 +440,58 @@ PlasmoidItem {
 
         Cell {
             id: coreCell
-            text: " Core"
+            // Firma de cada modo, como en el dashboard: esquinas de HUD en core, marcas de corte y retícula en instrument,
+            // punto rojo y letras Ndot en dots, y pestaña de ventana clásica (esquinas en escalera y sombra tramada) en pixel.
+            readonly property bool pixel: root.mode === "pixel"
+            readonly property color edge: active ? root.accent : hovered ? root.ink : root.dim
+            icon: "logo_" + (["instrument", "dots", "pixel"].indexOf(root.mode) < 0 ? "core" : root.mode)
+            iconColor: root.mode === "dots" ? (root.colorful ? root.accent : "#d71921") : active ? root.bg : root.ink
+            text: "Core"
+            family: root.mode !== "dots" ? root.mono : Qt.fontFamilies().indexOf("Ndot 57") >= 0 ? "Ndot 57" : "Doto"
+            size: root.mode === "dots" ? 16 : 11
+            weight: root.mode === "dots" ? Font.Black : Font.Normal
+            border.width: 0
+            color: active && !pixel ? root.accent : "transparent"
             active: root.launcherOpen
             onClicked: root.launcherOpen = !root.launcherOpen
+            // core: esquinas en L; instrument: cruces de corte centradas en las esquinas.
+            Repeater {
+                model: root.mode === "core" || root.mode === "instrument" ? 4 : 0
+                delegate: Item {
+                    required property int index
+                    readonly property bool cross: root.mode === "instrument"
+                    readonly property int arm: cross ? 7 : 5
+                    x: index % 2 ? coreCell.width - (cross ? (arm + 1) / 2 : arm) : (cross ? -(arm - 1) / 2 : 0)
+                    y: index > 1 ? coreCell.height - (cross ? (arm + 1) / 2 : arm) : (cross ? -(arm - 1) / 2 : 0)
+                    width: arm; height: arm
+                    Rectangle { width: parent.width; height: 1; y: parent.cross ? (parent.arm - 1) / 2 : parent.index > 1 ? parent.height - 1 : 0; color: coreCell.edge }
+                    Rectangle { height: parent.height; width: 1; x: parent.cross ? (parent.arm - 1) / 2 : parent.index % 2 ? parent.width - 1 : 0; color: coreCell.edge }
+                }
+            }
+            Canvas {
+                visible: coreCell.pixel
+                z: -1
+                anchors.fill: parent
+                anchors.rightMargin: -2; anchors.bottomMargin: -2
+                property color fill: coreCell.active ? root.accent : root.bg
+                property color line: coreCell.active ? root.accent : coreCell.hovered ? root.ink : root.rule
+                onFillChanged: requestPaint()
+                onLineChanged: requestPaint()
+                onWidthChanged: requestPaint()
+                onVisibleChanged: requestPaint()
+                onPaint: {
+                    const ctx = getContext("2d"), w = width - 2, h = height - 2
+                    ctx.clearRect(0, 0, width, height)
+                    ctx.fillStyle = "rgba(0,0,0,0.6)"
+                    for (let y = 2; y < h + 2; y++)
+                        for (let x = 2 + (y % 2); x < w + 2; x += 2)
+                            if (x >= w || y >= h) ctx.fillRect(x, y, 1, 1)
+                    ctx.fillStyle = line
+                    ctx.fillRect(2, 0, w - 4, h); ctx.fillRect(1, 1, w - 2, h - 2); ctx.fillRect(0, 2, w, h - 4)
+                    ctx.fillStyle = fill
+                    ctx.fillRect(2, 1, w - 4, h - 2); ctx.fillRect(1, 2, w - 2, h - 4)
+                }
+            }
         }
 
         Sep {}
