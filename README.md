@@ -107,7 +107,7 @@ Además del modo de siempre (`core`, el HUD) hay tres modos minimalistas. Cambia
 ```bash
 core-ctl mode                 # modo actual
 core-ctl mode instrument      # core, instrument, dots o pixel
-core-ctl mode pixel night     # pixel con otro paisaje: dusk, night, sea, dune o mono
+core-ctl mode pixel night     # pixel con otro paisaje: dusk, night, sea, dune, mono, forest, snow o city
 ```
 
 | Modo | Estética | Barra y fondo |
@@ -135,7 +135,7 @@ El paisaje de `pixel` a lo largo del 21 de diciembre (arriba: madrugada, alba, m
 
 ![Fondo pixel según la hora y la estación](docs/pixel-sky.png)
 
-Los modos minimalistas no tienen animaciones en bucle: solo transiciones cortas cuando cambia un dato, y la vista `core` se destruye al salir de ella (sin sus temporizadores ni GIF). Los paisajes de `pixel` son originales (cielo tramado con Bayer, sol o luna y montañas por capas) y siguen al sol de tu ciudad: `tools/walls.py` calcula su altura y azimut, así que la luz cambia con la hora, el ocaso y la estación. El timer `core-pixel` lo lanza cada 10 min y solo repinta si la imagen cambiaría (de noche, nunca); se pinta a 480×270 y se amplía ×4 sin suavizado. Necesita `python-numpy` y `python-pillow`. Ndot viene con `lockscreen`; sin él, `dots` usa Doto.
+Los modos minimalistas no tienen animaciones en bucle: solo transiciones cortas cuando cambia un dato, y la vista `core` se destruye al salir de ella (sin sus temporizadores ni GIF). Los paisajes de `pixel` son originales (cielo tramado con Bayer, nubes, sol o luna con su fase real, estrellas, montañas por capas con bruma al pie, mar con olas, pinos en `forest`, cumbres nevadas en `snow` y edificios con ventanas encendidas de noche en `city`) y siguen al sol de tu ciudad: `tools/walls.py` calcula su altura y azimut, así que la luz cambia con la hora, el ocaso y la estación. El timer `core-pixel` lo lanza cada 10 min y solo repinta si la imagen cambiaría (de noche, nunca); se pinta a 480×270 y se amplía ×4 sin suavizado. Necesita `python-numpy` y `python-pillow`. Ndot viene con `lockscreen`; sin él, `dots` usa Doto.
 
 ## Mascotas del HUD
 

@@ -264,7 +264,7 @@ if [[ -f $D/deps.conf ]]; then source "$D/deps.conf"; fi
 PANELS_CORE=(Notes:"Notas y tareas" Files:"Archivos" Weather:"Tiempo" Links:"Enlaces" Sys:"Sistema" Map:"Mapa de Obsidian")
 PANELS_HUD=(Calendar:"Calendario" System:"Sistema" Weather:"Tiempo" Media:"Música" Claude:"Mascota de Claude Code" Opencode:"Mascota de OpenCode (si lo tienes)" Codex:"Mascota de Codex (si lo tienes)" Top:"Procesos")
 SETTINGS=("mode|choice:core,instrument,dots,pixel|Modo: core (HUD), instrument, dots o pixel"
-    "pixelWall|choice:dusk,night,sea,dune,mono|Pixel · Paisaje")
+    "pixelWall|choice:dusk,night,sea,dune,mono,forest,snow,city|Pixel · Paisaje")
 SETTINGS+=("city|text|Ciudad del tiempo" "vault|folder|Bóveda de Obsidian" "colorful|bool|Widgets en color (acento y colores de estado del esquema)" "borderless|bool|Widgets sin bordes (fundidos con el fondo)")
 SETTINGS+=("corebar.showEac|bool|Barra · Botón Reboot EAC (si tienes eac-setup)")
 SETTINGS+=("core.fullscreen|bool|Dashboard · Pantalla completa" "corehud.fullscreen|bool|HUD · Pantalla completa")

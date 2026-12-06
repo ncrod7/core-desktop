@@ -111,7 +111,7 @@ Uso: core-ctl <orden> [módulo…]
   settings <m>         ajustes del módulo: nombre, tipo, etiqueta y valor
   set <m> <ajuste> <v> cambia un ajuste del módulo
   mode [m] [fondo]     muestra o cambia el modo: core (HUD), instrument, dots o pixel;
-                       en pixel, paisaje: dusk, night, sea, dune o mono
+                       en pixel, paisaje: dusk, night, sea, dune, mono, forest, snow o city
   accent [#rrggbb]     muestra o cambia el color de acento
   city [ciudad]        muestra o cambia la ciudad del tiempo (Dashboard y HUD)
   vault [ruta]         muestra o cambia la bóveda de Obsidian del Dashboard
