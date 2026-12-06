@@ -418,12 +418,21 @@ Item {
             }
         }
     }
+    // Sombra de pixel art: la misma forma desplazada en diagonal, azul noche translúcido para que despegue
+    // sobre un cielo claro sin manchar uno oscuro.
+    readonly property color lift: Qt.rgba(0.02, 0.05, 0.16, 0.42)
     component Hero: Text {
+        id: hero
         color: zen.r.ink
         renderType: Text.CurveRendering
-        style: Text.Raised; styleColor: Qt.rgba(0, 0, 0, 0.6)
         font.family: "Doto"; font.weight: Font.Black
         font.pixelSize: 52 * zen.u
+        Text {
+            z: -1
+            x: Math.max(1, Math.round(hero.font.pixelSize * 0.035)); y: x
+            text: hero.text; font: hero.font; color: zen.lift
+            renderType: Text.CurveRendering
+        }
     }
     Component {
         id: pixel
@@ -433,11 +442,21 @@ Item {
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: zen.gm
                 spacing: 2 * zen.px
-                Mono {
+                // La fecha es fina: una placa translúcida calma la trama del cielo detrás sin taparlo.
+                Rectangle {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: zen.day("dddd d MMMM")
-                    color: zen.soft
-                    font.pixelSize: 13 * zen.u; font.letterSpacing: 6 * zen.u
+                    width: date.implicitWidth + 14 * zen.px; height: date.implicitHeight + 6 * zen.px
+                    color: zen.alpha(zen.lift, 0.3)
+                    Mono {
+                        id: date
+                        anchors.centerIn: parent
+                        // El espaciado también queda tras la última letra: se compensa para centrar.
+                        anchors.horizontalCenterOffset: 3 * zen.u
+                        text: zen.day("dddd d MMMM")
+                        color: zen.r.ink
+                        styleColor: zen.lift
+                        font.pixelSize: 13 * zen.u; font.letterSpacing: 6 * zen.u
+                    }
                 }
                 Hero {
                     anchors.horizontalCenter: parent.horizontalCenter
