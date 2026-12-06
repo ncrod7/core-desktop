@@ -76,7 +76,7 @@ Con **Dashboard · Pantalla completa** y **HUD · Pantalla completa** (`core-ctl
 
 Con **Widgets sin bordes** (`core-ctl set widgets borderless true`), Core HUD y Core Dashboard pierden el marco y el fondo y quedan integrados en el fondo de pantalla; se lee mejor con fondos que contrasten con el texto.
 
-Con un acento claro (el blanco, por ejemplo) la selección de las aplicaciones se queda gris oscuro con texto blanco para que se lea, y el acento se usa en el foco y en los widgets.
+Con un acento claro (el blanco, por ejemplo) la selección de las aplicaciones se queda gris oscuro con texto blanco para que se lea, el botón por defecto y los activados pasan a gris medio (si no, saldrían blancos con texto blanco) y el acento se sigue usando en los widgets.
 
 Por defecto los widgets son monocromos. Si activas **Widgets en color** (`core-ctl set widgets colorful true`), barras, gráficas, anillos, botones activos, el día de hoy, la canción y el escritorio activo usan el color de acento del esquema, la CPU, la RAM y el disco pasan a ámbar o rojo cuando van cargados, y los iconos del lanzador recuperan su color. Si el esquema no tiene un acento que contraste con el fondo (el esquema Core, sin acento elegido), se usa su verde de estado.
 

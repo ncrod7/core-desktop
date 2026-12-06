@@ -28,6 +28,8 @@ apply_accent() {
     for k in BackgroundNormal=44,44,44 BackgroundAlternate=30,30,30 ForegroundNormal=255,255,255 ForegroundActive=255,255,255 ForegroundInactive=200,200,200; do
         kwriteconfig6 --file kdeglobals --group Colors:Selection --key "${k%%=*}" "${k#*=}"
     done
+    # Darkly rellena con este color el botón por defecto y los activados, con el texto de la selección (blanco).
+    kwriteconfig6 --file kdeglobals --group Colors:View --key DecorationFocus 100,100,100
     # Avisa a las aplicaciones abiertas de que cambió la paleta (PaletteChanged = 0).
     dbus-send --type=signal /KGlobalSettings org.kde.KGlobalSettings.notifyChange int32:0 int32:0
 }
