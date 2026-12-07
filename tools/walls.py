@@ -136,7 +136,7 @@ def render(scene, e, sun, phase=4, seed=3):
     if sun:
         lo, hi, k = lerp_stops([(s, rgb(c)) for s, c in SUN], e)
         body = (sun[0], sun[1], round(26 - 8 * min(max(e, 0), 30) / 30), lo * (1 - k) + hi * k)
-    elif e <= -6:
+    elif e <= -6 and phase != 0:  # la luna nueva no se ve
         body = (MOON[0] * W, MOON[1] * H, MOON[2], rgb(MOON[3]))
     else:
         body = None
@@ -149,9 +149,12 @@ def render(scene, e, sun, phase=4, seed=3):
             u, v = (xx - cx) / r, np.clip((yy - cy) / r, -1, 1)
             side = u if phase <= 4 else -u
             lit = side > np.sqrt(1 - v ** 2) * math.cos(2 * math.pi * phase / 8)
-        glow = 0.5 if sun or phase in (3, 4, 5) else 0.2
+        # Halo según la parte iluminada: pleno con sol o luna llena, casi nada con un creciente fino.
+        glow = 0.5 if sun or phase is None else 0.25 * (1 - math.cos(2 * math.pi * phase / 8))
+        if glow < 0.1:  # un creciente fino no tiene halo: solo quedarían puntos sueltos
+            glow = 0
         img[(d > r) & (d < r * 1.8) & (dither < (1 - (d - r) / (r * 0.8)) * glow)] = bc
-        img[(d <= r)] = mix(sky[1], bc, 0.18, np)  # cara oscura: luz cenicienta
+        img[(d <= r)] = mix(sky[1], bc, 0.08, np)  # cara oscura: luz cenicienta, apenas
         img[(d <= r) & lit] = bc
         if not sun:
             # Mares de la luna: manchas algo más oscuras en la parte iluminada.

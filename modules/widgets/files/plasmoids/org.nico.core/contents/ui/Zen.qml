@@ -313,8 +313,8 @@ Item {
                  "###########", "###########", ".#########.", "...........", "..........."],
         cloud: ["...........", "...........", "....###....", "..#######..", ".#########.", "###########",
                 "###########", "###########", ".#########.", "...........", "..........."],
-        fog: ["...........", "###########", "...........", "..#########", "...........", "###########",
-              "...........", "#########..", "...........", "###########", "..........."],
+        fog: ["...........", "....###....", "..#######..", ".#########.", "...........", "##########.",
+              "...........", ".##########", "...........", "#########..", "..........."],
         rain: ["....###....", "..#######..", ".#########.", "###########", "###########", ".#########.",
                "...........", ".#..#..#...", "#..#..#....", "...........", "..#..#..#.."],
         snow: ["....###....", "..#######..", ".#########.", "###########", ".#########.", "...........",
@@ -421,17 +421,51 @@ Item {
     // Sombra de pixel art: la misma forma desplazada en diagonal, azul noche translúcido para que despegue
     // sobre un cielo claro sin manchar uno oscuro.
     readonly property color lift: Qt.rgba(0.02, 0.05, 0.16, 0.42)
-    component Hero: Text {
+    // Cifras de 5x7 propias, pintadas a la rejilla: nítidas a cualquier tamaño, sin fuentes. Solo lo que enseñan
+    // los paneles (dígitos, %, °, : y -); otro carácter se salta.
+    readonly property var digits: ({
+        "0": [".###.", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."],
+        "1": ["..#..", ".##..", "..#..", "..#..", "..#..", "..#..", ".###."],
+        "2": [".###.", "#...#", "....#", "...#.", "..#..", ".#...", "#####"],
+        "3": [".###.", "#...#", "....#", "..##.", "....#", "#...#", ".###."],
+        "4": ["...#.", "..##.", ".#.#.", "#..#.", "#####", "...#.", "...#."],
+        "5": ["#####", "#....", "####.", "....#", "....#", "#...#", ".###."],
+        "6": ["..##.", ".#...", "#....", "####.", "#...#", "#...#", ".###."],
+        "7": ["#####", "....#", "...#.", "..#..", ".#...", ".#...", ".#..."],
+        "8": [".###.", "#...#", "#...#", ".###.", "#...#", "#...#", ".###."],
+        "9": [".###.", "#...#", "#...#", ".####", "....#", "...#.", ".##.."],
+        "%": ["##...", "##..#", "...#.", "..#..", ".#...", "#..##", "...##"],
+        "°": [".#.", "#.#", ".#.", "...", "...", "...", "..."],
+        ":": [".", "#", ".", ".", ".", "#", "."],
+        "-": ["...", "...", "...", "###", "...", "...", "..."]
+    })
+    component Hero: Canvas {
         id: hero
-        color: zen.r.ink
-        renderType: Text.CurveRendering
-        font.family: "Doto"; font.weight: Font.Black
-        font.pixelSize: 52 * zen.u
-        Text {
-            z: -1
-            x: Math.max(1, Math.round(hero.font.pixelSize * 0.035)); y: x
-            text: hero.text; font: hero.font; color: zen.lift
-            renderType: Text.CurveRendering
+        property string text
+        property int unit: Math.round(1.5 * zen.px)
+        property color color: zen.r.ink
+        readonly property var glyphs: text.split("").map(c => zen.digits[c]).filter(g => g)
+        readonly property int shadow: Math.max(1, Math.round(unit / 4))
+        // Columnas vacías a la izquierda del primer glifo (el 1): se recortan para alinear con el texto de encima.
+        readonly property int lead: glyphs.length ? Math.min.apply(null, glyphs[0].map(row => row.indexOf("#")).filter(i => i >= 0)) : 0
+        width: Math.max(0, glyphs.reduce((n, g) => n + g[0].length + 1, -1) - lead) * unit + shadow
+        height: 7 * unit + shadow
+        onTextChanged: requestPaint()
+        onColorChanged: requestPaint()
+        onUnitChanged: requestPaint()
+        onPaint: {
+            const ctx = getContext("2d"), u = unit
+            ctx.clearRect(0, 0, width, height)
+            const draw = (dx, fill) => {
+                ctx.fillStyle = fill
+                let x0 = dx - lead * u
+                glyphs.forEach(g => {
+                    g.forEach((row, y) => { for (let x = 0; x < row.length; x++) if (row[x] === "#") ctx.fillRect(x0 + x * u, dx + y * u, u, u) })
+                    x0 += (g[0].length + 1) * u
+                })
+            }
+            draw(shadow, zen.css(zen.lift, zen.lift.a))
+            draw(0, String(color))
         }
     }
     Component {
@@ -461,7 +495,7 @@ Item {
                 Hero {
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: zen.hhmm
-                    font.pixelSize: 176 * zen.u
+                    unit: 5 * zen.px
                 }
             }
 
