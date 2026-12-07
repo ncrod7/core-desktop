@@ -423,7 +423,7 @@ PlasmoidItem {
             anchors.centerIn: parent
             spacing: 3
             Text { anchors.horizontalCenter: parent.horizontalCenter; text: tile.glyph; color: tile.fg; font.family: root.mono; font.pixelSize: 15 }
-            Label { anchors.horizontalCenter: parent.horizontalCenter; text: tile.text; color: tile.fg; font.pixelSize: 9 }
+            Label { anchors.horizontalCenter: parent.horizontalCenter; text: tile.text; color: tile.fg; font.pixelSize: 10 }
         }
         MouseArea {
             id: tileMouse
@@ -582,12 +582,13 @@ PlasmoidItem {
 
             mainItem: Rectangle {
                 width: 600
-                height: 560
+                height: launcherColumn.implicitHeight + 32
                 color: root.bg
                 border.color: root.shade(0.6)
                 border.width: 1
 
                 ColumnLayout {
+                    id: launcherColumn
                     anchors.fill: parent
                     anchors.margins: 16
                     spacing: 12
@@ -604,7 +605,7 @@ PlasmoidItem {
                         Label { text: "  // launch"; color: root.dim; Layout.alignment: Qt.AlignBottom; Layout.bottomMargin: 6 }
                         Item { Layout.fillWidth: true }
                         Label {
-                            text: root.appMatches.length + " / " + root.apps.length + " apps"
+                            text: (root.appQuery.trim() ? root.appMatches.length + " / " : "") + root.apps.length + " apps"
                             color: root.dim
                             font.pixelSize: 10
                             Layout.alignment: Qt.AlignBottom
@@ -658,7 +659,7 @@ PlasmoidItem {
                                 }
                                 Label {
                                     anchors.fill: parent
-                                    text: "Escribe una aplicación..."
+                                    text: "Escribe una aplicación…"
                                     color: root.dim
                                     visible: search.text.length === 0
                                 }
@@ -670,17 +671,21 @@ PlasmoidItem {
                     ListView {
                         id: list
                         Layout.fillWidth: true
-                        Layout.fillHeight: true
+                        // Un número exacto de filas (de 30): así ninguna queda cortada.
+                        Layout.preferredHeight: 12 * 30
                         clip: true
                         model: root.appMatches
                         highlightMoveDuration: 0
                         boundsBehavior: Flickable.StopAtBounds
+                        // Filas enteras al desplazar: sin una fila cortada abajo.
+                        snapMode: ListView.SnapToItem
+                        readonly property bool scrolls: visibleArea.heightRatio < 1
                         delegate: Rectangle {
                             id: appRow
                             required property var modelData
                             required property int index
                             readonly property bool current: ListView.isCurrentItem
-                            width: ListView.view.width
+                            width: ListView.view.width - (list.scrolls ? 10 : 0)
                             height: 30
                             color: current ? root.accent : "transparent"
                             RowLayout {
@@ -694,12 +699,20 @@ PlasmoidItem {
                                     font.pixelSize: 10
                                     Layout.preferredWidth: 26
                                 }
-                                Kirigami.Icon {
-                                    source: appRow.modelData.icon
-                                    implicitWidth: 18
-                                    implicitHeight: 18
-                                    layer.enabled: true
-                                    layer.effect: MultiEffect { saturation: root.colorful ? 0 : -1; brightness: appRow.current ? -0.6 : 0 }
+                                // El icono va en una casilla del color del fondo: en la fila elegida se ve tal cual
+                                // (oscurecerlo dejaba en negro los iconos oscuros).
+                                Rectangle {
+                                    implicitWidth: 24
+                                    implicitHeight: 24
+                                    color: root.bg
+                                    Kirigami.Icon {
+                                        anchors.centerIn: parent
+                                        source: appRow.modelData.icon
+                                        implicitWidth: 18
+                                        implicitHeight: 18
+                                        layer.enabled: true
+                                        layer.effect: MultiEffect { saturation: root.colorful ? 0 : -1 }
+                                    }
                                 }
                                 Text {
                                     text: appRow.modelData.name
@@ -717,6 +730,12 @@ PlasmoidItem {
                                     font.pixelSize: 11
                                     elide: Text.ElideRight
                                 }
+                                Label {
+                                    visible: appRow.current
+                                    text: "↵ abrir"
+                                    color: root.shade(0.22)
+                                    font.pixelSize: 10
+                                }
                             }
                             MouseArea {
                                 anchors.fill: parent
@@ -724,6 +743,19 @@ PlasmoidItem {
                                 cursorShape: Qt.PointingHandCursor
                                 onEntered: list.currentIndex = appRow.index
                                 onClicked: root.launch(appRow.modelData)
+                            }
+                        }
+                        // Posición en la lista: guía y barra finas en su propio margen, solo si no cabe entera.
+                        Rectangle {
+                            visible: list.scrolls
+                            anchors.right: parent.right
+                            width: 2; height: list.height
+                            color: root.rule
+                            Rectangle {
+                                width: parent.width
+                                y: Math.min(list.visibleArea.yPosition, 1 - list.visibleArea.heightRatio) * list.height
+                                height: Math.max(16, list.visibleArea.heightRatio * list.height)
+                                color: root.dim
                             }
                         }
                         Label {
