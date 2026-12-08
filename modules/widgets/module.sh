@@ -264,7 +264,8 @@ if [[ -f $D/deps.conf ]]; then source "$D/deps.conf"; fi
 PANELS_CORE=(Notes:"Notas y tareas" Files:"Archivos" Weather:"Tiempo" Links:"Enlaces" Sys:"Sistema" Map:"Mapa de Obsidian")
 PANELS_HUD=(Calendar:"Calendario" System:"Sistema" Weather:"Tiempo" Media:"Música" Claude:"Mascota de Claude Code" Opencode:"Mascota de OpenCode (si lo tienes)" Codex:"Mascota de Codex (si lo tienes)" Top:"Procesos")
 SETTINGS=("mode|choice:core,instrument,dots,pixel|Modo: core (HUD), instrument, dots o pixel"
-    "pixelWall|choice:dusk,night,sea,dune,mono,forest,snow,city|Pixel · Paisaje")
+    "pixelWall|choice:dusk,night,sea,dune,mono,forest,snow,city|Pixel · Paisaje"
+    "pixelImage|file|Pixel · Imagen propia")
 SETTINGS+=("city|text|Ciudad del tiempo" "vault|folder|Bóveda de Obsidian" "colorful|bool|Widgets en color (acento y colores de estado del esquema)" "borderless|bool|Widgets sin bordes (fundidos con el fondo)")
 SETTINGS+=("corebar.showEac|bool|Barra · Botón Reboot EAC (si tienes eac-setup)")
 SETTINGS+=("core.fullscreen|bool|Dashboard · Pantalla completa" "corehud.fullscreen|bool|HUD · Pantalla completa")
@@ -288,7 +289,8 @@ setting_get() {
 setting_set() {
     case $1 in
     *.fullscreen) set_ "$1" "$2"; reconfigure ;;
-    mode | pixelWall) set_ "$1" "$2"; apply_mode ;;
+    pixelWall) set_ pixelImage ""; set_ "$1" "$2"; apply_mode ;;
+    mode | pixelImage) set_ "$1" "$2"; apply_mode ;;
     *.show*) set_ "$1" "$2"; live_config "org.nico.${1%%.*}" "${1#*.}" "$2" ;;
     corehud.extra) set_ "$1" "$2"; live_config org.nico.corehud extra "'$2'" ;;
     colorful) set_ colorful "$2"; live_config 'org.nico.core(hud|bar)?' colorful "$2" ;;

@@ -5,12 +5,13 @@ del sol para la latitud y longitud de core-desktop, así que la luz sigue la hor
 
 Para gastar lo mínimo solo pinta cuando la imagen cambiaría (altura en grados enteros, posición del sol en
 saltos de 6 píxeles; de noche nunca), y numpy y pillow solo se cargan entonces.
-Se pinta a 480x270 y se amplía x4 sin suavizado (1920x1080).
+Se pinta a 480x270 y se amplía x4 sin suavizado (1920x1080). Con pixelImage puesto, usa esa imagen tal cual.
 
 Uso: tools/walls.py           imprime la ruta del fondo de ahora (lo pinta si hace falta)
      tools/walls.py --apply   además lo pone en el escritorio si cambió (lo usa el timer core-pixel)
      tools/walls.py --test    comprueba el cálculo del sol
 """
+import json
 import math
 import os
 import subprocess
@@ -279,15 +280,19 @@ def settings():
             k, _, v = line.partition("=")
             conf[k] = v
     scene = conf.get("pixelWall") if conf.get("pixelWall") in SCENES else "dusk"
-    return scene, float(conf.get("latitude") or 40.42), float(conf.get("longitude") or -3.70), conf.get("mode")
+    image = conf.get("pixelImage")
+    image = Path(image) if image and Path(image).is_file() else None
+    return scene, float(conf.get("latitude") or 40.42), float(conf.get("longitude") or -3.70), conf.get("mode"), image
 
 
 def set_wallpaper(path):
     js = ("desktops().forEach(function (d) { d.wallpaperPlugin = 'org.kde.image';"
           " d.currentConfigGroup = ['Wallpaper', 'org.kde.image', 'General'];"
-          f" d.writeConfig('Image', 'file://{path}'); d.writeConfig('FillMode', 2) }})")
-    return subprocess.run(["qdbus6", "org.kde.plasmashell", "/PlasmaShell", "org.kde.PlasmaShell.evaluateScript", js],
-                          stdout=subprocess.DEVNULL, check=False).returncode == 0
+          f" d.writeConfig('Image', {json.dumps(f'file://{path}')}); d.writeConfig('FillMode', 2); print(d.readConfig('Image')) }})")
+    # qdbus6 sale con 0 aunque plasmashell aún no tenga escritorios: solo vale si todos leen ya la ruta nueva.
+    out = subprocess.run(["qdbus6", "org.kde.plasmashell", "/PlasmaShell", "org.kde.PlasmaShell.evaluateScript", js],
+                         capture_output=True, text=True, check=False).stdout.splitlines()
+    return bool(out) and all(line == f"file://{path}" for line in out)
 
 
 def test():
@@ -308,8 +313,13 @@ def test():
 def main():
     if "--test" in sys.argv:
         return test()
-    scene, lat, lon, mode = settings()
+    scene, lat, lon, mode, image = settings()
     if "--apply" in sys.argv and mode != "pixel":
+        return
+    if image:
+        if "--apply" in sys.argv:
+            set_wallpaper(image)
+        print(image)
         return
     e, sun, phase = state(scene, lat, lon, time.time())
     path = OUT / (f"{scene}_{e}_{sun[0]}_{sun[1]}.png" if sun else f"{scene}_{e}_m{phase}.png" if phase is not None else f"{scene}_{e}.png")

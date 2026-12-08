@@ -107,6 +107,13 @@ QQC2.ApplicationWindow {
         onAccepted: onPicked(decodeURIComponent(selectedFolder.toString().replace("file://", "")))
     }
 
+    FileDialog {
+        id: fileDialog
+        property var onPicked
+        nameFilters: ["Imágenes (*.png *.jpg *.jpeg *.webp *.avif *.gif *.bmp)"]
+        onAccepted: onPicked(decodeURIComponent(selectedFile.toString().replace("file://", "")))
+    }
+
     Component.onCompleted: reload()
 
     // Barra como las del Dashboard, arrastrable, con el valor redondeado al paso.
@@ -178,7 +185,7 @@ QQC2.ApplicationWindow {
                 Layout.fillWidth: stretches
                 Layout.alignment: Qt.AlignVCenter | Qt.AlignLeft
                 enabled: root.busy === 0
-                sourceComponent: ({ color: colorField, bool: boolField, number: numberField, folder: folderField, font: fontField, choice: choiceField })[row.modelData.type] || textField
+                sourceComponent: ({ color: colorField, bool: boolField, number: numberField, folder: folderField, file: folderField, font: fontField, choice: choiceField })[row.modelData.type] || textField
             }
             Item { visible: !row.toggle && !control.stretches; Layout.fillWidth: true }
         }
@@ -230,9 +237,15 @@ QQC2.ApplicationWindow {
                     Chip {
                         text: "Elegir"
                         onClicked: {
-                            folderDialog.onPicked = v => root.save(row.modelData.key, v);
-                            folderDialog.open();
+                            const d = row.modelData.type === "file" ? fileDialog : folderDialog;
+                            d.onPicked = v => root.save(row.modelData.key, v);
+                            d.open();
                         }
+                    }
+                    Chip {
+                        visible: row.modelData.type === "file" && row.modelData.value !== ""
+                        text: "Quitar"
+                        onClicked: root.save(row.modelData.key, "")
                     }
                 }
             }
