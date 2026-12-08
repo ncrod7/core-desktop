@@ -4,6 +4,7 @@ import QtQuick.Dialogs
 import QtQuick.Layouts
 import QtQuick.Window
 import org.kde.plasma.plasma5support as P5
+import org.kde.kirigami as Kirigami
 import "../ui"
 
 // Misma estética que Core Dashboard: negro, mono en mayúsculas, chips grises y reglas finas.
@@ -32,7 +33,9 @@ QQC2.ApplicationWindow {
     property date now: new Date()
 
     function sh(args, onDone) {
-        const cmd = "'" + ctl + "' " + args + " 2>&1";
+        exec("'" + ctl + "' " + args + " 2>&1", onDone);
+    }
+    function exec(cmd, onDone) {
         runner.callbacks[cmd] = onDone || function () {};
         busy++;
         runner.connectSource(cmd);
@@ -114,7 +117,23 @@ QQC2.ApplicationWindow {
         onAccepted: onPicked(decodeURIComponent(selectedFile.toString().replace("file://", "")))
     }
 
-    Component.onCompleted: reload()
+    // Apps instaladas para el ajuste de tipo apps (lo mismo que lista el lanzador de Core Bar).
+    property var apps: []
+    Component.onCompleted: {
+        reload();
+        exec("sh " + q(Qt.resolvedUrl("../modules/widgets/files/plasmoids/org.nico.corebar/contents/code/apps.sh").toString().replace("file://", "")), out => {
+            apps = out.split("\n").filter(l => l).map(l => {
+                const f = l.split("\t");
+                return { name: f[0], icon: f[2] || "", url: "applications:" + (f[3] || "").replace(/^.*\//, "") };
+            });
+        });
+    }
+    // Nombre e icono de un lanzador de Plasma; los preferred:// son los del sistema.
+    function appOf(url) {
+        const pref = { "preferred://browser": ["Navegador", "internet-web-browser"], "preferred://filemanager": ["Archivos", "system-file-manager"] }[url];
+        if (pref) return { name: pref[0], icon: pref[1], url: url };
+        return apps.find(a => a.url === url) || { name: url.replace(/^applications:|\.desktop$/g, ""), icon: "application-x-executable", url: url };
+    }
 
     // Barra como las del Dashboard, arrastrable, con el valor redondeado al paso.
     component Slider: RowLayout {
@@ -181,11 +200,11 @@ QQC2.ApplicationWindow {
             }
             Loader {
                 id: control
-                readonly property bool stretches: ["choice", "text"].includes(row.modelData.type)
+                readonly property bool stretches: ["choice", "text", "apps"].includes(row.modelData.type)
                 Layout.fillWidth: stretches
                 Layout.alignment: Qt.AlignVCenter | Qt.AlignLeft
                 enabled: root.busy === 0
-                sourceComponent: ({ color: colorField, bool: boolField, number: numberField, folder: folderField, file: folderField, font: fontField, choice: choiceField })[row.modelData.type] || textField
+                sourceComponent: ({ color: colorField, bool: boolField, number: numberField, folder: folderField, file: folderField, font: fontField, choice: choiceField, apps: appsField })[row.modelData.type] || textField
             }
             Item { visible: !row.toggle && !control.stretches; Layout.fillWidth: true }
         }
@@ -276,6 +295,67 @@ QQC2.ApplicationWindow {
                             active: modelData === row.modelData.value
                             onClicked: root.save(row.modelData.key, modelData)
                         }
+                    }
+                }
+            }
+            // Lista ordenada de apps: cada una se quita con su ×, se adelanta con ‹ y se añaden desde el desplegable.
+            Component {
+                id: appsField
+                Flow {
+                    id: appsFlow
+                    readonly property var list: row.modelData.value ? row.modelData.value.split(",") : []
+                    function store(l) { root.save(row.modelData.key, l.join(",")); }
+                    width: row.width - 270
+                    spacing: 6
+                    Repeater {
+                        model: appsFlow.list.length
+                        delegate: Rectangle {
+                            id: pin
+                            required property int index
+                            readonly property var app: root.appOf(appsFlow.list[index])
+                            implicitWidth: pinRow.implicitWidth + 12
+                            implicitHeight: 24
+                            color: Theme.chip
+                            Row {
+                                id: pinRow
+                                anchors.centerIn: parent
+                                spacing: 6
+                                Text {
+                                    visible: pin.index > 0
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: "‹"
+                                    color: Theme.bg
+                                    font.pixelSize: 14
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        anchors.margins: -4
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: { const l = appsFlow.list.slice(); l.splice(pin.index - 1, 0, l.splice(pin.index, 1)[0]); appsFlow.store(l); }
+                                    }
+                                }
+                                Kirigami.Icon { anchors.verticalCenter: parent.verticalCenter; source: pin.app.icon; width: 16; height: 16 }
+                                Label { anchors.verticalCenter: parent.verticalCenter; text: pin.app.name; color: Theme.bg; font.pixelSize: 10 }
+                                Text {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: "×"
+                                    color: Theme.bg
+                                    font.pixelSize: 14
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        anchors.margins: -4
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: { const l = appsFlow.list.slice(); l.splice(pin.index, 1); appsFlow.store(l); }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Select {
+                        implicitWidth: 220
+                        implicitHeight: 24
+                        model: root.apps.filter(a => appsFlow.list.indexOf(a.url) < 0).map(a => a.name)
+                        placeholder: "+ Añadir app"
+                        onActivated: v => appsFlow.store(appsFlow.list.concat([root.apps.find(a => a.name === v).url]))
                     }
                 }
             }

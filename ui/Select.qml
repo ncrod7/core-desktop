@@ -8,6 +8,7 @@ Rectangle {
     property string value
     // Muestra cada opción escrita en su propia fuente (para listas de fuentes).
     property bool fontPreview: false
+    property string placeholder: "Sin elegir"
     signal activated(string value)
     implicitHeight: 26
     implicitWidth: 280
@@ -20,7 +21,7 @@ Rectangle {
         anchors.leftMargin: 8
         anchors.rightMargin: 26
         verticalAlignment: Text.AlignVCenter
-        text: select.value || "Sin elegir"
+        text: select.value || select.placeholder
         color: select.value ? Theme.ink : Theme.dim
         font.family: Theme.mono
         font.pixelSize: 12

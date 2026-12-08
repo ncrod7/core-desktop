@@ -7,5 +7,8 @@
     <entry name="colorful" type="Bool"><default>false</default></entry>
     <entry name="mode" type="String"><default>core</default></entry>
     <entry name="showEac" type="Bool"><default>false</default></entry>
+    <entry name="showIcons" type="Bool"><default>false</default></entry>
+    <entry name="showPinned" type="Bool"><default>false</default></entry>
+    <entry name="pinned" type="String"><default></default></entry>
   </group>
 </kcfg>

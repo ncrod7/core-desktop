@@ -44,6 +44,9 @@ PlasmoidItem {
     // Modo del tema: core e instrument llevan separadores y medidores; dots y pixel, solo lo esencial.
     readonly property string mode: Plasmoid.configuration.mode
     readonly property bool round: mode === "dots" || mode === "pixel"
+    // Ajuste «Barra · Solo iconos»: las ventanas como iconos a color; con «Fijados», las apps fijadas esperan su turno.
+    readonly property bool icons: Plasmoid.configuration.showIcons
+    readonly property bool pinnedOn: icons && Plasmoid.configuration.showPinned
 
     property real cpu: 0
     property real mem: 0
@@ -267,7 +270,11 @@ PlasmoidItem {
     TaskManager.TasksModel {
         id: tasks
         groupMode: TaskManager.TasksModel.GroupDisabled
-        sortMode: TaskManager.TasksModel.SortDisabled
+        // Fijados como en icontasks: la ventana de una app fijada ocupa el sitio de su lanzador.
+        sortMode: root.pinnedOn ? TaskManager.TasksModel.SortManual : TaskManager.TasksModel.SortDisabled
+        launcherList: root.pinnedOn ? Plasmoid.configuration.pinned.split(",").filter(l => l) : []
+        separateLaunchers: false
+        launchInPlace: true
         filterByScreen: true
         screenGeometry: Plasmoid.containment.screenGeometry
         filterByVirtualDesktop: true
@@ -512,13 +519,19 @@ PlasmoidItem {
 
         ListView {
             Layout.fillWidth: true
-            Layout.preferredHeight: 20
+            // Con iconos, todo el alto del panel (23): el icono de 20 y su raya debajo.
+            Layout.preferredHeight: root.icons ? 23 : 20
             orientation: ListView.Horizontal
-            spacing: 8
+            spacing: root.icons ? 2 : 8
             clip: true
             interactive: contentWidth > width
             model: tasks
-            delegate: Cell {
+            delegate: root.icons ? iconTask : textTask
+        }
+
+        Component {
+            id: textTask
+            Cell {
                 required property var model
                 required property int index
                 readonly property string name: model.AppName || model.display || ""
@@ -533,6 +546,90 @@ PlasmoidItem {
                 alert: model.IsDemandingAttention === true
                 onClicked: model.IsActive ? tasks.requestToggleMinimized(tasks.makeModelIndex(index)) : tasks.requestActivate(tasks.makeModelIndex(index))
                 onMiddleClicked: tasks.requestClose(tasks.makeModelIndex(index))
+            }
+        }
+
+        // Ventana como icono a color. Debajo, su estado: raya corta si está abierta, larga y del acento si es la activa
+        // (en dots, un punto); la activa lleva además las esquinas del botón Core en core e instrument.
+        // Un fijado sin ventana se queda tenue y sin raya hasta que se abre.
+        Component {
+            id: iconTask
+            Item {
+                id: iconItem
+                required property var model
+                required property int index
+                readonly property bool launcher: model.IsLauncher === true
+                readonly property bool active: model.IsActive === true
+                readonly property bool hot: iconMouse.containsMouse
+                readonly property string name: model.AppName || model.display || ""
+                width: 28
+                height: 23
+                opacity: launcher && !hot ? 0.45 : model.IsMinimized === true && !hot ? 0.55 : 1
+                Behavior on opacity { NumberAnimation { duration: 120 } }
+                Kirigami.Icon {
+                    id: iconImg
+                    anchors.centerIn: parent
+                    anchors.verticalCenterOffset: -1.5
+                    source: iconItem.model.decoration
+                    width: 20; height: 20
+                    // Sin esto Kirigami lo baja al tamaño estándar anterior (16).
+                    roundToIconSize: false
+                    scale: iconItem.hot ? 1.1 : 1
+                    Behavior on scale { NumberAnimation { duration: 120 } }
+                    // En el icono y no en el delegado, que ya ata su opacidad al estado.
+                    SequentialAnimation on opacity {
+                        running: iconItem.model.IsDemandingAttention === true
+                        loops: Animation.Infinite
+                        NumberAnimation { to: 0.3; duration: 500 }
+                        NumberAnimation { to: 1; duration: 500 }
+                        onStopped: iconImg.opacity = 1
+                    }
+                }
+                Rectangle {
+                    visible: !iconItem.launcher
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.bottom: parent.bottom
+                    width: root.mode === "dots" ? (iconItem.active ? 4 : 2) : iconItem.active ? parent.width - 6 : 6
+                    height: root.mode === "dots" ? width : 2
+                    radius: root.mode === "dots" ? width / 2 : 0
+                    color: iconItem.active ? root.accent : root.shade(0.45)
+                    Behavior on width { enabled: root.mode !== "pixel"; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+                }
+                Repeater {
+                    model: iconItem.active && (root.mode === "core" || root.mode === "instrument") ? 4 : 0
+                    delegate: Item {
+                        required property int index
+                        x: index % 2 ? iconItem.width - 4 : 0
+                        y: index > 1 ? iconItem.height - 4 : 0
+                        width: 4; height: 4
+                        Rectangle { width: 4; height: 1; y: parent.index > 1 ? 3 : 0; color: root.ink }
+                        Rectangle { width: 1; height: 4; x: parent.index % 2 ? 3 : 0; color: root.ink }
+                    }
+                }
+                PlasmaCore.ToolTipArea {
+                    anchors.fill: parent
+                    active: root.menuTask === null
+                    mainText: iconItem.name
+                    subText: iconItem.launcher ? "Fijada · clic para abrir" : iconItem.model.display !== iconItem.name ? iconItem.model.display || "" : ""
+                    MouseArea {
+                        id: iconMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: mouse => {
+                            const i = tasks.makeModelIndex(iconItem.index)
+                            if (mouse.button === Qt.RightButton)
+                                iconItem.launcher || root.openMenu(iconItem, iconItem.index, iconItem.model)
+                            else if (mouse.button === Qt.MiddleButton)
+                                iconItem.launcher ? tasks.requestNewInstance(i) : tasks.requestClose(i)
+                            else if (iconItem.active)
+                                tasks.requestToggleMinimized(i)
+                            else
+                                tasks.requestActivate(i)
+                        }
+                    }
+                }
             }
         }
 

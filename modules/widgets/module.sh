@@ -58,6 +58,14 @@ JS
             kwriteconfig6 --file plasma-org.kde.plasma.desktop-appletsrc --group Containments --group "$cid" --key "$key" "$val"
         done < <(scale_geometries "${pw:-$w}" "${ph:-$h}" "$w" "$h" "$val")
     done <<<"$fixes"
+    # loadSerializedLayout no conserva hiddenItems de la bandeja: los indicadores del sistema los pinta Core Bar.
+    local hidden c a
+    hidden=$(grep -o '"hiddenItems": "[^"]*"' "$D/layout.js" | head -1 | cut -d'"' -f4)
+    while read -r c a; do
+        kwriteconfig6 --file plasma-org.kde.plasma.desktop-appletsrc --group Containments --group "$c" \
+            --group Applets --group "$a" --group General --key hiddenItems "$hidden"
+    done < <(awk -F'[][]' '/^\[/ { g = $4 " " $8 } /^plugin=org.kde.plasma.systemtray$/ { print g }' \
+        "${XDG_CONFIG_HOME:-$HOME/.config}/plasma-org.kde.plasma.desktop-appletsrc")
     systemctl --user start plasma-plasmashell
 }
 
@@ -100,7 +108,7 @@ write_user_config() {
         [[ $p == org.nico.core ]] && keys+=(vault)
         [[ $p == org.nico.corebar ]] || fit_widget "$c" "$a" "${p#org.nico.}"
         for k in colorful borderless mode; do v=$(get "$k"); [[ -z $v ]] || "${w[@]}" --key "$k" "$v"; done
-        for k in $(sed -n "s/^${p#org.nico.}\.\(show[A-Za-z]*\|extra\)=.*/\1/p" "$STATE_FILE" 2>/dev/null); do
+        for k in $(sed -n "s/^${p#org.nico.}\.\(show[A-Za-z]*\|extra\|pinned\)=.*/\1/p" "$STATE_FILE" 2>/dev/null); do
             "${w[@]}" --key "$k" "$(get "${p#org.nico.}.$k")"
         done
         for k in "${keys[@]}"; do
@@ -272,6 +280,8 @@ SETTINGS=("mode|choice:core,instrument,dots,pixel|Modo: core (HUD), instrument, 
     "pixelImage|file|Pixel · Imagen propia")
 SETTINGS+=("city|text|Ciudad del tiempo" "vault|folder|Bóveda de Obsidian" "colorful|bool|Widgets en color (acento y colores de estado del esquema)" "borderless|bool|Widgets sin bordes (fundidos con el fondo)")
 SETTINGS+=("corebar.showEac|bool|Barra · Botón Reboot EAC (si tienes eac-setup)")
+SETTINGS+=("corebar.showIcons|bool|Barra · Ventanas solo con iconos" "corebar.showPinned|bool|Barra · Mostrar las fijadas (con iconos)"
+    "corebar.pinned|apps|Barra · Apps fijadas")
 SETTINGS+=("core.fullscreen|bool|Dashboard · Pantalla completa" "corehud.fullscreen|bool|HUD · Pantalla completa")
 for p in "${PANELS_CORE[@]}"; do SETTINGS+=("core.show${p%%:*}|bool|Dashboard · ${p#*:}"); done
 for p in "${PANELS_HUD[@]}"; do SETTINGS+=("corehud.show${p%%:*}|bool|HUD · ${p#*:}"); done
@@ -280,7 +290,10 @@ SETTINGS+=("corehud.extra|choice:ninguno,agentes,calendario,procesos,tareas|HUD 
 setting_get() {
     local v; v=$(get "$1")
     case $1 in
-    corebar.showEac) echo "${v:-false}" ;;
+    corebar.showEac | corebar.showIcons | corebar.showPinned) echo "${v:-false}" ;;
+    # Sin elegir aún: los fijados del gestor de tareas que había antes de Core.
+    corebar.pinned) grep -q '^corebar.pinned=' "$STATE_FILE" 2>/dev/null && echo "$v" ||
+        grep -o '"launchers": "[^"]*"' "$STATE/backup/widgets/layout.js" 2>/dev/null | head -1 | cut -d'"' -f4 ;;
     mode) echo "${v:-core}" ;;
     pixelWall) echo "${v:-dusk}" ;;
     *.show*) echo "${v:-true}" ;;
@@ -295,6 +308,10 @@ setting_set() {
     *.fullscreen) set_ "$1" "$2"; reconfigure ;;
     pixelWall) set_ pixelImage ""; set_ "$1" "$2"; apply_mode ;;
     mode | pixelImage) set_ "$1" "$2"; apply_mode ;;
+    # Guarda la lista al activarla: así write_user_config la reescribe aunque no se haya tocado.
+    corebar.showPinned) set_ corebar.pinned "$(setting_get corebar.pinned)"; set_ "$1" "$2"
+        live_config org.nico.corebar pinned "'$(get corebar.pinned)'"; live_config org.nico.corebar showPinned "$2" ;;
+    corebar.pinned) set_ "$1" "$2"; live_config org.nico.corebar pinned "'$2'" ;;
     *.show*) set_ "$1" "$2"; live_config "org.nico.${1%%.*}" "${1#*.}" "$2" ;;
     corehud.extra) set_ "$1" "$2"; live_config org.nico.corehud extra "'$2'" ;;
     colorful) set_ colorful "$2"; live_config 'org.nico.core(hud|bar)?' colorful "$2" ;;

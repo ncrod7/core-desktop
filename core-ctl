@@ -193,6 +193,8 @@ set)
     folder) [[ -d $v ]] ;;
     font) [[ -n $v && $v != *[,$'\n'\'\"\\]* ]] ;;
     choice:*) [[ ,${t#choice:}, == *,"$v",* ]] ;;
+    # Lanzadores de Plasma separados por comas (applications:x.desktop, preferred://browser); vacío vale.
+    apps) [[ $v =~ ^[A-Za-z0-9._:/@+-]*(,[A-Za-z0-9._:/@+-]+)*$ ]] ;;
     *) [[ -n $v && $v != *[$'\n'\'\"\\]* ]] ;;
     esac || die "valor no válido para $k: $v"
     setting_set "$k" "$v" ;;
