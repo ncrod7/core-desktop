@@ -66,7 +66,19 @@ JS
             --group Applets --group "$a" --group General --key hiddenItems "$hidden"
     done < <(awk -F'[][]' '/^\[/ { g = $4 " " $8 } /^plugin=org.kde.plasma.systemtray$/ { print g }' \
         "${XDG_CONFIG_HOME:-$HOME/.config}/plasma-org.kde.plasma.desktop-appletsrc")
+    bar_thickness
     systemctl --user start plasma-plasmashell
+}
+
+# Con «Barra · Ventanas solo con iconos» el panel de Core Bar crece para que los iconos se vean: 40 px en vez de 23.
+bar_height() { [[ $(setting_get corebar.showIcons) == true ]] && echo 40 || echo 23; }
+# Con plasmashell parado (lo pisa al salir); en caliente lo hace setting_set.
+bar_thickness() {
+    local c h; h=$(bar_height)
+    for c in $(awk -F'[][]' '/^\[/ { c = $4 } /^plugin=org\.nico\.corebar$/ { print c }' \
+        "${XDG_CONFIG_HOME:-$HOME/.config}/plasma-org.kde.plasma.desktop-appletsrc" | sort -u); do
+        kwriteconfig6 --file plasmashellrc --group PlasmaViews --group "Panel $c" --group Defaults --key thickness "$h"
+    done
 }
 
 # Pantalla completa por widget (core.fullscreen, corehud.fullscreen): cambia su hueco en ItemGeometries y
@@ -312,6 +324,9 @@ setting_set() {
     corebar.showPinned) set_ corebar.pinned "$(setting_get corebar.pinned)"; set_ "$1" "$2"
         live_config org.nico.corebar pinned "'$(get corebar.pinned)'"; live_config org.nico.corebar showPinned "$2" ;;
     corebar.pinned) set_ "$1" "$2"; live_config org.nico.corebar pinned "'$2'" ;;
+    corebar.showIcons) set_ "$1" "$2"; live_config org.nico.corebar showIcons "$2"
+        shell_js evaluateScript "panels().forEach(function (p) {
+            if (p.widgets().some(function (w) { return w.type == 'org.nico.corebar' })) p.height = $(bar_height) })" >/dev/null ;;
     *.show*) set_ "$1" "$2"; live_config "org.nico.${1%%.*}" "${1#*.}" "$2" ;;
     corehud.extra) set_ "$1" "$2"; live_config org.nico.corehud extra "'$2'" ;;
     colorful) set_ colorful "$2"; live_config 'org.nico.core(hud|bar)?' colorful "$2" ;;

@@ -519,10 +519,11 @@ PlasmoidItem {
 
         ListView {
             Layout.fillWidth: true
-            // Con iconos, todo el alto del panel (23): el icono de 20 y su raya debajo.
-            Layout.preferredHeight: root.icons ? 23 : 20
+            // Con iconos, todo el alto del panel (40 con esta opción, ver bar_thickness): el icono y su raya debajo.
+            Layout.fillHeight: root.icons
+            Layout.preferredHeight: 20
             orientation: ListView.Horizontal
-            spacing: root.icons ? 2 : 8
+            spacing: root.icons ? 10 : 8
             clip: true
             interactive: contentWidth > width
             model: tasks
@@ -549,9 +550,9 @@ PlasmoidItem {
             }
         }
 
-        // Ventana como icono a color. Debajo, su estado: raya corta si está abierta, larga y del acento si es la activa
-        // (en dots, un punto); la activa lleva además las esquinas del botón Core en core e instrument.
-        // Un fijado sin ventana se queda tenue y sin raya hasta que se abre.
+        // Ventana como icono a color con una mira de HUD, como las esquinas del botón Core: la activa queda encuadrada
+        // por cuatro esquinas del acento sobre una placa tenue; al pasar el ratón la mira se acerca a medias.
+        // Abierta y sin foco, un punto debajo (hueco si está minimizada). Un fijado sin ventana, tenue y sin marca.
         Component {
             id: iconTask
             Item {
@@ -560,51 +561,81 @@ PlasmoidItem {
                 required property int index
                 readonly property bool launcher: model.IsLauncher === true
                 readonly property bool active: model.IsActive === true
+                readonly property bool minimized: model.IsMinimized === true
                 readonly property bool hot: iconMouse.containsMouse
                 readonly property string name: model.AppName || model.display || ""
-                width: 28
-                height: 23
-                opacity: launcher && !hot ? 0.45 : model.IsMinimized === true && !hot ? 0.55 : 1
-                Behavior on opacity { NumberAnimation { duration: 120 } }
+                readonly property bool smooth_: root.mode !== "pixel"
+                height: ListView.view.height
+                width: height + 6
+                Rectangle {
+                    anchors.fill: parent
+                    anchors.margins: 1
+                    radius: root.mode === "dots" ? width / 2 : root.mode === "pixel" ? 0 : 3
+                    color: Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.16)
+                    opacity: iconItem.active ? 1 : 0
+                    Behavior on opacity { enabled: iconItem.smooth_; NumberAnimation { duration: 180 } }
+                }
                 Kirigami.Icon {
                     id: iconImg
                     anchors.centerIn: parent
-                    anchors.verticalCenterOffset: -1.5
+                    anchors.verticalCenterOffset: -1
                     source: iconItem.model.decoration
-                    width: 20; height: 20
+                    width: iconItem.height - 6; height: width
                     // Sin esto Kirigami lo baja al tamaño estándar anterior (16).
                     roundToIconSize: false
-                    scale: iconItem.hot ? 1.1 : 1
+                    opacity: iconItem.launcher && !iconItem.hot ? 0.45 : iconItem.minimized && !iconItem.hot ? 0.55 : 1
+                    scale: iconItem.hot && !iconItem.active ? 1.06 : 1
                     Behavior on scale { NumberAnimation { duration: 120 } }
-                    // En el icono y no en el delegado, que ya ata su opacidad al estado.
+                    Behavior on opacity { NumberAnimation { duration: 120 } }
                     SequentialAnimation on opacity {
                         running: iconItem.model.IsDemandingAttention === true
                         loops: Animation.Infinite
                         NumberAnimation { to: 0.3; duration: 500 }
                         NumberAnimation { to: 1; duration: 500 }
-                        onStopped: iconImg.opacity = 1
+                        onStopped: iconImg.opacity = Qt.binding(() => iconItem.launcher && !iconItem.hot ? 0.45 : iconItem.minimized && !iconItem.hot ? 0.55 : 1)
                     }
                 }
+                // La mira: se cierra (escala 1) sobre la activa; con el ratón encima, a medio camino y atenuada.
+                Item {
+                    anchors.fill: parent
+                    visible: root.mode !== "dots"
+                    opacity: iconItem.active ? 1 : iconItem.hot ? 0.5 : 0
+                    scale: iconItem.active ? 1 : iconItem.hot ? 1.08 : 1.22
+                    Behavior on opacity { enabled: iconItem.smooth_; NumberAnimation { duration: 160 } }
+                    Behavior on scale { enabled: iconItem.smooth_; NumberAnimation { duration: 220; easing.type: Easing.OutBack } }
+                    Repeater {
+                        model: 4
+                        delegate: Item {
+                            required property int index
+                            readonly property int arm: 6
+                            x: index % 2 ? iconItem.width - arm : 0
+                            y: index > 1 ? iconItem.height - arm : 0
+                            width: arm; height: arm
+                            Rectangle { width: parent.arm; height: 1; y: parent.index > 1 ? parent.arm - 1 : 0; color: iconItem.active ? root.accent : root.ink }
+                            Rectangle { width: 1; height: parent.arm; x: parent.index % 2 ? parent.arm - 1 : 0; color: iconItem.active ? root.accent : root.ink }
+                        }
+                    }
+                }
+                // En dots, un anillo del acento alrededor de la activa en lugar de la mira.
                 Rectangle {
-                    visible: !iconItem.launcher
+                    visible: root.mode === "dots" && (iconItem.active || iconItem.hot)
+                    anchors.fill: parent
+                    radius: width / 2
+                    color: "transparent"
+                    border.width: 1
+                    border.color: iconItem.active ? root.accent : root.dim
+                }
+                // Punto de ventana abierta sin foco; hueco si está minimizada.
+                Rectangle {
+                    visible: !iconItem.launcher && !iconItem.active
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.bottom: parent.bottom
-                    width: root.mode === "dots" ? (iconItem.active ? 4 : 2) : iconItem.active ? parent.width - 6 : 6
-                    height: root.mode === "dots" ? width : 2
-                    radius: root.mode === "dots" ? width / 2 : 0
-                    color: iconItem.active ? root.accent : root.shade(0.45)
-                    Behavior on width { enabled: root.mode !== "pixel"; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
-                }
-                Repeater {
-                    model: iconItem.active && (root.mode === "core" || root.mode === "instrument") ? 4 : 0
-                    delegate: Item {
-                        required property int index
-                        x: index % 2 ? iconItem.width - 4 : 0
-                        y: index > 1 ? iconItem.height - 4 : 0
-                        width: 4; height: 4
-                        Rectangle { width: 4; height: 1; y: parent.index > 1 ? 3 : 0; color: root.ink }
-                        Rectangle { width: 1; height: 4; x: parent.index % 2 ? 3 : 0; color: root.ink }
-                    }
+                    anchors.bottomMargin: 1
+                    width: 3; height: 3
+                    radius: root.mode === "pixel" ? 0 : 1.5
+                    color: iconItem.minimized ? "transparent" : root.shade(0.6)
+                    border.width: iconItem.minimized ? 1 : 0
+                    border.color: root.shade(0.6)
                 }
                 PlasmaCore.ToolTipArea {
                     anchors.fill: parent
