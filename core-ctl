@@ -116,7 +116,8 @@ Uso: core-ctl <orden> [módulo…]
   city [ciudad]        muestra o cambia la ciudad del tiempo (Dashboard y HUD)
   vault [ruta]         muestra o cambia la bóveda de Obsidian del Dashboard
   off                  quita todos los módulos y deja Plasma como estaba antes de Core
-                       (core-ctl y Core Settings se quedan para volver con enable)
+                       (core-ctl y Core Settings se quedan; apunta lo que tenías activo)
+  on                   vuelve a Core tal como estaba al hacer off
   uninstall [--deps]   quita todos los módulos, restaura tu configuración anterior y desinstala
                        core-ctl y Core Settings; con --deps borra también los paquetes que instaló
   dir                  ruta del repositorio
@@ -136,6 +137,12 @@ disable)
     for m in "$@"; do (load "$m"; log "quitando $m"; remove); set_ "$m" off; done ;;
 apply)
     for m in "${ORDER[@]}"; do [[ $(get "$m") == on ]] && (load "$m"; log "aplicando $m"; apply); done
+    a=$(get accent); [[ -n $a ]] && apply_accent "$a"
+    true ;;
+on)
+    p=$(get paused); [[ -n $p ]] || die "no hay nada que reactivar; usa enable <módulo>"
+    for m in $p; do (load "$m"; log "aplicando $m"; apply); set_ "$m" on; done
+    set_ paused ""
     a=$(get accent); [[ -n $a ]] && apply_accent "$a"
     true ;;
 update)
@@ -215,11 +222,15 @@ vault)
     [[ $(get widgets) != on ]] || (load widgets; reconfigure) ;;
 off | uninstall)
     # Al revés que ORDER: el fondo se quita antes de que widgets restaure el layout anterior.
+    # off apunta lo que estaba activo y guarda el escritorio de Core tal cual para que on lo devuelva.
+    was=()
     for ((i = ${#ORDER[@]} - 1; i >= 0; i--)); do
         m=${ORDER[i]}; [[ $(get "$m") == on ]] || continue
+        was=("$m" "${was[@]}")
+        [[ $cmd == off && $m == widgets ]] && mkdir -p "$STATE" && (load widgets; shell_js dumpCurrentLayoutJS >"$STATE/paused-layout.js")
         (load "$m"; log "quitando $m"; remove); set_ "$m" off
     done
-    [[ $cmd == uninstall ]] || exit 0
+    if [[ $cmd == off ]]; then ((${#was[@]} == 0)) || set_ paused "${was[*]}"; exit 0; fi
     if [[ ${1:-} == --deps && -s $CONF/packages ]]; then
         mapfile -t pkgs < <(sort -u "$CONF/packages" | while read -r p; do pacman -Qq "$p" 2>/dev/null; done)
         # --unneeded deja los que otro paquete necesite.

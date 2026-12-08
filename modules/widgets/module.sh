@@ -12,6 +12,8 @@ load_layout() {
         echo 'panels().forEach(function (p) { p.remove() });'
         # remove() no es inmediato: los ids viejos se apuntan para no confundirlos con los nuevos.
         echo 'var old = {}; desktops().forEach(function (d) { d.widgets().forEach(function (w) { old[w.id] = 1; w.remove() }) });'
+        # Un volcado sin url (la carpeta por defecto) no pisaría la del layout anterior: se vuelve al Escritorio.
+        echo "desktops().forEach(function (d) { d.currentConfigGroup = ['General']; d.writeConfig('url', 'desktop:/') });"
         cat "$1"
         cat <<'JS'
 // loadSerializedLayout deja todos los paneles en la pantalla 0: se devuelven a la suya.
@@ -152,7 +154,9 @@ apply() {
     statusline on
     # ydotool pulsa Ctrl+T en «Nueva pestaña» del menú de ventana de Core Bar; su servicio corre con el usuario.
     systemctl --user enable --now ydotool.service >/dev/null 2>&1 || true
-    load_layout "$D/layout.js"
+    # Tras core-ctl off se vuelve al escritorio de Core que había (notas, posiciones); si no, al del tema.
+    if [[ -f $STATE/paused-layout.js ]]; then load_layout "$STATE/paused-layout.js"; rm -f "$STATE/paused-layout.js"
+    else load_layout "$D/layout.js"; fi
     # El layout trae los paneles y el fondo del modo core.
     [[ $(setting_get mode) == core ]] || { wait_shell && apply_mode; }
 }

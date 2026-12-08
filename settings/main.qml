@@ -470,10 +470,12 @@ QQC2.ApplicationWindow {
                 Chip { text: "Volver a aplicar"; enabled: busy === 0; onClicked: sh("apply", () => reload()) }
                 Chip { text: "Guardar mi escritorio"; enabled: busy === 0; onClicked: sh("capture") }
                 Chip {
+                    readonly property bool coreOn: root.modules.some(m => m.on)
                     property bool confirm: false
-                    text: confirm ? "¿Seguro? Pulsa otra vez" : "Salir de Core"
+                    text: !coreOn ? "Volver a Core" : confirm ? "¿Seguro? Pulsa otra vez" : "Salir de Core"
                     enabled: busy === 0
                     onClicked: {
+                        if (!coreOn) return sh("on", () => reload());
                         if (!confirm) { confirm = true; confirmTimer.restart(); return; }
                         confirm = false;
                         sh("off", () => reload());
