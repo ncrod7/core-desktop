@@ -58,9 +58,10 @@ JS
             kwriteconfig6 --file plasma-org.kde.plasma.desktop-appletsrc --group Containments --group "$cid" --key "$key" "$val"
         done < <(scale_geometries "${pw:-$w}" "${ph:-$h}" "$w" "$h" "$val")
     done <<<"$fixes"
-    # loadSerializedLayout no conserva hiddenItems de la bandeja: los indicadores del sistema los pinta Core Bar.
+    # loadSerializedLayout no conserva hiddenItems de la bandeja: se escriben los del layout cargado, o los de $2
+    # (el volcado de Core al pausar no los trae). Sin ninguno, la bandeja muestra todo.
     local hidden c a
-    hidden=$(grep -o '"hiddenItems": "[^"]*"' "$D/layout.js" | head -1 | cut -d'"' -f4)
+    hidden=$(grep -o '"hiddenItems": "[^"]*"' "${2:-$1}" | head -1 | cut -d'"' -f4 || true)
     while read -r c a; do
         kwriteconfig6 --file plasma-org.kde.plasma.desktop-appletsrc --group Containments --group "$c" \
             --group Applets --group "$a" --group General --key hiddenItems "$hidden"
@@ -175,7 +176,7 @@ apply() {
     # ydotool pulsa Ctrl+T en «Nueva pestaña» del menú de ventana de Core Bar; su servicio corre con el usuario.
     systemctl --user enable --now ydotool.service >/dev/null 2>&1 || true
     # Tras core-ctl off se vuelve al escritorio de Core que había (notas, posiciones); si no, al del tema.
-    if [[ -f $STATE/paused-layout.js ]]; then load_layout "$STATE/paused-layout.js"; rm -f "$STATE/paused-layout.js"
+    if [[ -f $STATE/paused-layout.js ]]; then load_layout "$STATE/paused-layout.js" "$D/layout.js"; rm -f "$STATE/paused-layout.js"
     else load_layout "$D/layout.js"; fi
     # El layout trae los paneles y el fondo del modo core.
     [[ $(setting_get mode) == core ]] || { wait_shell && apply_mode; }
