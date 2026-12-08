@@ -469,6 +469,17 @@ QQC2.ApplicationWindow {
                 spacing: 12
                 Chip { text: "Volver a aplicar"; enabled: busy === 0; onClicked: sh("apply", () => reload()) }
                 Chip { text: "Guardar mi escritorio"; enabled: busy === 0; onClicked: sh("capture") }
+                Chip {
+                    property bool confirm: false
+                    text: confirm ? "¿Seguro? Pulsa otra vez" : "Salir de Core"
+                    enabled: busy === 0
+                    onClicked: {
+                        if (!confirm) { confirm = true; confirmTimer.restart(); return; }
+                        confirm = false;
+                        sh("off", () => reload());
+                    }
+                    Timer { id: confirmTimer; interval: 4000; onTriggered: parent.confirm = false }
+                }
                 Label {
                     Layout.fillWidth: true
                     text: lastLog

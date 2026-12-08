@@ -115,6 +115,8 @@ Uso: core-ctl <orden> [módulo…]
   accent [#rrggbb]     muestra o cambia el color de acento
   city [ciudad]        muestra o cambia la ciudad del tiempo (Dashboard y HUD)
   vault [ruta]         muestra o cambia la bóveda de Obsidian del Dashboard
+  off                  quita todos los módulos y deja Plasma como estaba antes de Core
+                       (core-ctl y Core Settings se quedan para volver con enable)
   uninstall [--deps]   quita todos los módulos, restaura tu configuración anterior y desinstala
                        core-ctl y Core Settings; con --deps borra también los paquetes que instaló
   dir                  ruta del repositorio
@@ -211,12 +213,13 @@ vault)
     set_ vault "$(realpath "$1")"
     log "bóveda: $(get vault)"
     [[ $(get widgets) != on ]] || (load widgets; reconfigure) ;;
-uninstall)
+off | uninstall)
     # Al revés que ORDER: el fondo se quita antes de que widgets restaure el layout anterior.
     for ((i = ${#ORDER[@]} - 1; i >= 0; i--)); do
         m=${ORDER[i]}; [[ $(get "$m") == on ]] || continue
-        (load "$m"; log "quitando $m"; remove)
+        (load "$m"; log "quitando $m"; remove); set_ "$m" off
     done
+    [[ $cmd == uninstall ]] || exit 0
     if [[ ${1:-} == --deps && -s $CONF/packages ]]; then
         mapfile -t pkgs < <(sort -u "$CONF/packages" | while read -r p; do pacman -Qq "$p" 2>/dev/null; done)
         # --unneeded deja los que otro paquete necesite.

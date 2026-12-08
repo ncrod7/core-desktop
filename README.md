@@ -162,6 +162,8 @@ Mantiene tus ajustes (acento, ciudad, bóveda, paneles visibles). `widgets` preg
 
 ## Desinstalar
 
+Para volver a tu Plasma de antes sin desinstalar nada, pulsa **Salir de Core** en Core Settings (o `core-ctl off`); luego puedes reactivar los módulos desde ahí mismo.
+
 ```bash
 core-ctl uninstall            # quita todos los módulos y te devuelve tu configuración anterior
 core-ctl uninstall --deps     # lo mismo y borra los paquetes que instaló Core Desktop
