@@ -15,6 +15,12 @@ mkdir -p "$T/.config/fish"; echo "mio" >"$T/.config/fish/config.fish"
 [[ ! -e $T/.config/konsolerc ]] || { echo "FALLO: quedó un fichero que no existía"; exit 1; }
 grep -qx 'terminal=off' "$T/.config/core-desktop/state" || { echo "FALLO: estado"; exit 1; }
 "$ROOT/core-ctl" enable terminal >/dev/null
+"$ROOT/core-ctl" off >/dev/null
+[[ $(cat "$T/.config/fish/config.fish") == mio ]] || { echo "FALLO: off no restauró el original"; exit 1; }
+grep -qx 'terminal=off' "$T/.config/core-desktop/state" && grep -qx 'paused=terminal' "$T/.config/core-desktop/state" || { echo "FALLO: off no apuntó lo activo"; exit 1; }
+"$ROOT/core-ctl" on >/dev/null
+[[ $(cat "$T/.config/fish/config.fish") != mio ]] || { echo "FALLO: on no volvió a Core"; exit 1; }
+grep -qx 'terminal=on' "$T/.config/core-desktop/state" && grep -qx 'paused=' "$T/.config/core-desktop/state" || { echo "FALLO: estado tras on"; exit 1; }
 mkdir -p "$T/.local/bin"; ln -s "$ROOT/core-ctl" "$T/.local/bin/core-ctl"
 "$ROOT/core-ctl" uninstall >/dev/null
 [[ $(cat "$T/.config/fish/config.fish") == mio ]] || { echo "FALLO: uninstall no restauró el original"; exit 1; }

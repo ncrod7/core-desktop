@@ -638,8 +638,10 @@ Item {
                  "###########", "###########", ".#########.", "...........", "..........."],
         cloud: ["...........", "...........", "....###....", "..#######..", ".#########.", "###########",
                 "###########", "###########", ".#########.", "...........", "..........."],
-        fog: ["...........", "###########", "...........", "..#########", "...........", "###########",
-              "...........", "#########..", "...........", "###########", "..........."],
+        fog: ["...........", "....###....", "..#######..", ".#########.", "...........", "##########.",
+              "...........", ".##########", "...........", "#########..", "..........."],
+        note: ["....#######", "....#######", "....#.....#", "....#.....#", "....#.....#", "....#.....#",
+               "..###...###", ".####..####", ".####..####", "..##....##.", "..........."],
         rain: ["....###....", "..#######..", ".#########.", "###########", "###########", ".#########.",
                "...........", ".#..#..#...", "#..#..#....", "...........", "..#..#..#.."],
         snow: ["....###....", "..#######..", ".#########.", "###########", ".#########.", "...........",
@@ -743,12 +745,55 @@ Item {
             }
         }
     }
-    component Hero: Text {
-        color: zen.r.ink
-        renderType: Text.CurveRendering
-        style: Text.Raised; styleColor: Qt.rgba(0, 0, 0, 0.6)
-        font.family: "Doto"; font.weight: Font.Black
-        font.pixelSize: 52 * zen.u
+    // Sombra de pixel art: la misma forma desplazada en diagonal, azul noche translúcido para que despegue
+    // sobre un cielo claro sin manchar uno oscuro.
+    readonly property color lift: Qt.rgba(0.02, 0.05, 0.16, 0.42)
+    // Cifras de 5x7 propias, pintadas a la rejilla: nítidas a cualquier tamaño, sin fuentes. Solo lo que enseñan
+    // los paneles (dígitos, %, °, : y -); otro carácter se salta.
+    readonly property var digits: ({
+        "0": [".###.", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."],
+        "1": ["..#..", ".##..", "..#..", "..#..", "..#..", "..#..", ".###."],
+        "2": [".###.", "#...#", "....#", "...#.", "..#..", ".#...", "#####"],
+        "3": [".###.", "#...#", "....#", "..##.", "....#", "#...#", ".###."],
+        "4": ["...#.", "..##.", ".#.#.", "#..#.", "#####", "...#.", "...#."],
+        "5": ["#####", "#....", "####.", "....#", "....#", "#...#", ".###."],
+        "6": ["..##.", ".#...", "#....", "####.", "#...#", "#...#", ".###."],
+        "7": ["#####", "....#", "...#.", "..#..", ".#...", ".#...", ".#..."],
+        "8": [".###.", "#...#", "#...#", ".###.", "#...#", "#...#", ".###."],
+        "9": [".###.", "#...#", "#...#", ".####", "....#", "...#.", ".##.."],
+        "%": ["##...", "##..#", "...#.", "..#..", ".#...", "#..##", "...##"],
+        "°": [".#.", "#.#", ".#.", "...", "...", "...", "..."],
+        ":": [".", "#", ".", ".", ".", "#", "."],
+        "-": ["...", "...", "...", "###", "...", "...", "..."]
+    })
+    component Hero: Canvas {
+        id: hero
+        property string text
+        property int unit: Math.round(1.5 * zen.px)
+        property color color: zen.r.ink
+        readonly property var glyphs: text.split("").map(c => zen.digits[c]).filter(g => g)
+        readonly property int shadow: Math.max(1, Math.round(unit / 4))
+        // Columnas vacías a la izquierda del primer glifo (el 1): se recortan para alinear con el texto de encima.
+        readonly property int lead: glyphs.length ? Math.min.apply(null, glyphs[0].map(row => row.indexOf("#")).filter(i => i >= 0)) : 0
+        width: Math.max(0, glyphs.reduce((n, g) => n + g[0].length + 1, -1) - lead) * unit + shadow
+        height: 7 * unit + shadow
+        onTextChanged: requestPaint()
+        onColorChanged: requestPaint()
+        onUnitChanged: requestPaint()
+        onPaint: {
+            const ctx = getContext("2d"), u = unit
+            ctx.clearRect(0, 0, width, height)
+            const draw = (dx, fill) => {
+                ctx.fillStyle = fill
+                let x0 = dx - lead * u
+                glyphs.forEach(g => {
+                    g.forEach((row, y) => { for (let x = 0; x < row.length; x++) if (row[x] === "#") ctx.fillRect(x0 + x * u, dx + y * u, u, u) })
+                    x0 += (g[0].length + 1) * u
+                })
+            }
+            draw(shadow, zen.css(zen.lift, zen.lift.a))
+            draw(0, String(color))
+        }
     }
     Component {
         id: pixel
@@ -762,7 +807,7 @@ Item {
 
                 Cell {
                     width: 3 * zen.gs + 2 * zen.gg
-                    label: zen.p ? "ahora suena" : "sin música"
+                    label: zen.p ? "ahora suena" : "música"
                     Mono { anchors.right: parent.right; text: zen.times; color: zen.soft; font.pixelSize: 11 * zen.u; font.letterSpacing: 1 * zen.u }
                     Column {
                         anchors.left: parent.left; anchors.right: parent.right
@@ -771,9 +816,17 @@ Item {
                         Mono { width: parent.width; text: zen.track; visible: text !== ""; font.pixelSize: 24 * zen.u; font.letterSpacing: 2 * zen.u }
                         Mono { width: parent.width; text: zen.artist; visible: text !== ""; color: zen.soft; font.pixelSize: 12 * zen.u }
                     }
+                    Row {
+                        visible: !zen.p
+                        anchors.verticalCenter: parent.verticalCenter; anchors.verticalCenterOffset: 2 * zen.px
+                        spacing: 4 * zen.px
+                        PixelIcon { rows: zen.icons.note; tint: zen.soft; anchors.verticalCenter: parent.verticalCenter }
+                        Mono { text: "en silencio"; color: zen.soft; font.pixelSize: 24 * zen.u; font.letterSpacing: 2 * zen.u; anchors.verticalCenter: parent.verticalCenter }
+                    }
                     Item {
                         anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
                         height: 7 * zen.px
+                        visible: zen.p !== null
                         Blocks {
                             anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
                             width: parent.width - controls.width - 8 * zen.px

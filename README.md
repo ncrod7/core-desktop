@@ -76,7 +76,7 @@ Con **Dashboard · Pantalla completa** y **HUD · Pantalla completa** (`core-ctl
 
 Con **Widgets sin bordes** (`core-ctl set widgets borderless true`), Core HUD y Core Dashboard pierden el marco y el fondo y quedan integrados en el fondo de pantalla; se lee mejor con fondos que contrasten con el texto.
 
-Con un acento claro (el blanco, por ejemplo) la selección de las aplicaciones se queda gris oscuro con texto blanco para que se lea, y el acento se usa en el foco y en los widgets.
+Con un acento claro (el blanco, por ejemplo) la selección de las aplicaciones se queda gris oscuro con texto blanco para que se lea, el botón por defecto y los activados pasan a gris medio (si no, saldrían blancos con texto blanco) y el acento se sigue usando en los widgets.
 
 Por defecto los widgets son monocromos. Si activas **Widgets en color** (`core-ctl set widgets colorful true`), barras, gráficas, anillos, botones activos, el día de hoy, la canción y el escritorio activo usan el color de acento del esquema, la CPU, la RAM y el disco pasan a ámbar o rojo cuando van cargados, y los iconos del lanzador recuperan su color. Si el esquema no tiene un acento que contraste con el fondo (el esquema Core, sin acento elegido), se usa su verde de estado.
 
@@ -107,7 +107,7 @@ Además del modo de siempre (`core`, el HUD) hay tres modos minimalistas. Cambia
 ```bash
 core-ctl mode                 # modo actual
 core-ctl mode instrument      # core, instrument, dots o pixel
-core-ctl mode pixel night     # pixel con otro paisaje: dusk, night, sea, dune o mono
+core-ctl mode pixel night     # pixel con otro paisaje: dusk, night, sea, dune, mono, forest, snow o city
 ```
 
 | Modo | Estética | Barra y fondo |
@@ -135,7 +135,7 @@ El paisaje de `pixel` a lo largo del 21 de diciembre (arriba: madrugada, alba, m
 
 ![Fondo pixel según la hora y la estación](docs/pixel-sky.png)
 
-Los modos minimalistas no tienen animaciones en bucle: solo transiciones cortas cuando cambia un dato, y la vista `core` se destruye al salir de ella (sin sus temporizadores ni GIF). Los paisajes de `pixel` son originales (cielo tramado con Bayer, sol o luna y montañas por capas) y siguen al sol de tu ciudad: `tools/walls.py` calcula su altura y azimut, así que la luz cambia con la hora, el ocaso y la estación. El timer `core-pixel` lo lanza cada 10 min y solo repinta si la imagen cambiaría (de noche, nunca); se pinta a 480×270 y se amplía ×4 sin suavizado. Necesita `python-numpy` y `python-pillow`. Ndot viene con `lockscreen`; sin él, `dots` usa Doto.
+Los modos minimalistas no tienen animaciones en bucle: solo transiciones cortas cuando cambia un dato, y la vista `core` se destruye al salir de ella (sin sus temporizadores ni GIF). Los paisajes de `pixel` son originales (cielo tramado con Bayer, nubes, sol o luna con su fase real, estrellas, montañas por capas con bruma al pie, mar con olas, pinos en `forest`, cumbres nevadas en `snow` y edificios con ventanas encendidas de noche en `city`) y siguen al sol de tu ciudad: `tools/walls.py` calcula su altura y azimut, así que la luz cambia con la hora, el ocaso y la estación. El timer `core-pixel` lo lanza cada 10 min y solo repinta si la imagen cambiaría (de noche, nunca); se pinta a 480×270 y se amplía ×4 sin suavizado. Necesita `python-numpy` y `python-pillow`. Ndot viene con `lockscreen`; sin él, `dots` usa Doto.
 
 ## Mascotas del HUD
 
@@ -161,6 +161,8 @@ core-ctl update --yes         # igual, y también widgets sin preguntar
 Mantiene tus ajustes (acento, ciudad, bóveda, paneles visibles). `widgets` pregunta antes de reaplicarse porque sustituye tus paneles por los del tema. Si la versión nueva trae un módulo que no tenías, avisa con la orden para activarlo. Necesita que la carpeta clonada no tenga cambios locales.
 
 ## Desinstalar
+
+Para volver a tu Plasma de antes sin desinstalar nada, pulsa **Salir de Core** en Core Settings (o `core-ctl off`); luego puedes reactivar los módulos desde ahí mismo.
 
 ```bash
 core-ctl uninstall            # quita todos los módulos y te devuelve tu configuración anterior

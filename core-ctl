@@ -28,6 +28,8 @@ apply_accent() {
     for k in BackgroundNormal=44,44,44 BackgroundAlternate=30,30,30 ForegroundNormal=255,255,255 ForegroundActive=255,255,255 ForegroundInactive=200,200,200; do
         kwriteconfig6 --file kdeglobals --group Colors:Selection --key "${k%%=*}" "${k#*=}"
     done
+    # Darkly rellena con este color el botón por defecto y los activados, con el texto de la selección (blanco).
+    kwriteconfig6 --file kdeglobals --group Colors:View --key DecorationFocus 100,100,100
     # Avisa a las aplicaciones abiertas de que cambió la paleta (PaletteChanged = 0).
     dbus-send --type=signal /KGlobalSettings org.kde.KGlobalSettings.notifyChange int32:0 int32:0
 }
@@ -109,10 +111,13 @@ Uso: core-ctl <orden> [módulo…]
   settings <m>         ajustes del módulo: nombre, tipo, etiqueta y valor
   set <m> <ajuste> <v> cambia un ajuste del módulo
   mode [m] [fondo]     muestra o cambia el modo: core (HUD), instrument, dots o pixel;
-                       en pixel, paisaje: dusk, night, sea, dune o mono
+                       en pixel, paisaje: dusk, night, sea, dune, mono, forest, snow o city
   accent [#rrggbb]     muestra o cambia el color de acento
   city [ciudad]        muestra o cambia la ciudad del tiempo (Dashboard y HUD)
   vault [ruta]         muestra o cambia la bóveda de Obsidian del Dashboard
+  off                  quita todos los módulos y deja Plasma como estaba antes de Core
+                       (core-ctl y Core Settings se quedan; apunta lo que tenías activo)
+  on                   vuelve a Core tal como estaba al hacer off
   uninstall [--deps]   quita todos los módulos, restaura tu configuración anterior y desinstala
                        core-ctl y Core Settings; con --deps borra también los paquetes que instaló
   dir                  ruta del repositorio
@@ -132,6 +137,12 @@ disable)
     for m in "$@"; do (load "$m"; log "quitando $m"; remove); set_ "$m" off; done ;;
 apply)
     for m in "${ORDER[@]}"; do [[ $(get "$m") == on ]] && (load "$m"; log "aplicando $m"; apply); done
+    a=$(get accent); [[ -n $a ]] && apply_accent "$a"
+    true ;;
+on)
+    p=$(get paused); [[ -n $p ]] || die "no hay nada que reactivar; usa enable <módulo>"
+    for m in $p; do (load "$m"; log "aplicando $m"; apply); set_ "$m" on; done
+    set_ paused ""
     a=$(get accent); [[ -n $a ]] && apply_accent "$a"
     true ;;
 update)
@@ -182,6 +193,8 @@ set)
     folder) [[ -d $v ]] ;;
     font) [[ -n $v && $v != *[,$'\n'\'\"\\]* ]] ;;
     choice:*) [[ ,${t#choice:}, == *,"$v",* ]] ;;
+    # Lanzadores de Plasma separados por comas (applications:x.desktop, preferred://browser); vacío vale.
+    apps) [[ $v =~ ^[A-Za-z0-9._:/@+-]*(,[A-Za-z0-9._:/@+-]+)*$ ]] ;;
     *) [[ -n $v && $v != *[$'\n'\'\"\\]* ]] ;;
     esac || die "valor no válido para $k: $v"
     setting_set "$k" "$v" ;;
@@ -209,12 +222,17 @@ vault)
     set_ vault "$(realpath "$1")"
     log "bóveda: $(get vault)"
     [[ $(get widgets) != on ]] || (load widgets; reconfigure) ;;
-uninstall)
+off | uninstall)
     # Al revés que ORDER: el fondo se quita antes de que widgets restaure el layout anterior.
+    # off apunta lo que estaba activo y guarda el escritorio de Core tal cual para que on lo devuelva.
+    was=()
     for ((i = ${#ORDER[@]} - 1; i >= 0; i--)); do
         m=${ORDER[i]}; [[ $(get "$m") == on ]] || continue
-        (load "$m"; log "quitando $m"; remove)
+        was=("$m" "${was[@]}")
+        [[ $cmd == off && $m == widgets ]] && mkdir -p "$STATE" && (load widgets; shell_js dumpCurrentLayoutJS >"$STATE/paused-layout.js")
+        (load "$m"; log "quitando $m"; remove); set_ "$m" off
     done
+    if [[ $cmd == off ]]; then ((${#was[@]} == 0)) || set_ paused "${was[*]}"; exit 0; fi
     if [[ ${1:-} == --deps && -s $CONF/packages ]]; then
         mapfile -t pkgs < <(sort -u "$CONF/packages" | while read -r p; do pacman -Qq "$p" 2>/dev/null; done)
         # --unneeded deja los que otro paquete necesite.

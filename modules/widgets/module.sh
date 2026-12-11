@@ -12,6 +12,8 @@ load_layout() {
         echo 'panels().forEach(function (p) { p.remove() });'
         # remove() no es inmediato: los ids viejos se apuntan para no confundirlos con los nuevos.
         echo 'var old = {}; desktops().forEach(function (d) { d.widgets().forEach(function (w) { old[w.id] = 1; w.remove() }) });'
+        # Un volcado sin url (la carpeta por defecto) no pisaría la del layout anterior: se vuelve al Escritorio.
+        echo "desktops().forEach(function (d) { d.currentConfigGroup = ['General']; d.writeConfig('url', 'desktop:/') });"
         cat "$1"
         cat <<'JS'
 // loadSerializedLayout deja todos los paneles en la pantalla 0: se devuelven a la suya.
@@ -56,7 +58,28 @@ JS
             kwriteconfig6 --file plasma-org.kde.plasma.desktop-appletsrc --group Containments --group "$cid" --key "$key" "$val"
         done < <(scale_geometries "${pw:-$w}" "${ph:-$h}" "$w" "$h" "$val")
     done <<<"$fixes"
+    # loadSerializedLayout no conserva hiddenItems de la bandeja: se escriben los del layout cargado, o los de $2
+    # (el volcado de Core al pausar no los trae). Sin ninguno, la bandeja muestra todo.
+    local hidden c a
+    hidden=$(grep -o '"hiddenItems": "[^"]*"' "${2:-$1}" | head -1 | cut -d'"' -f4 || true)
+    while read -r c a; do
+        kwriteconfig6 --file plasma-org.kde.plasma.desktop-appletsrc --group Containments --group "$c" \
+            --group Applets --group "$a" --group General --key hiddenItems "$hidden"
+    done < <(awk -F'[][]' '/^\[/ { g = $4 " " $8 } /^plugin=org.kde.plasma.systemtray$/ { print g }' \
+        "${XDG_CONFIG_HOME:-$HOME/.config}/plasma-org.kde.plasma.desktop-appletsrc")
+    bar_thickness
     systemctl --user start plasma-plasmashell
+}
+
+# Con «Barra · Ventanas solo con iconos» el panel de Core Bar crece para que los iconos se vean: 40 px en vez de 23.
+bar_height() { [[ $(setting_get corebar.showIcons) == true ]] && echo 40 || echo 23; }
+# Con plasmashell parado (lo pisa al salir); en caliente lo hace setting_set.
+bar_thickness() {
+    local c h; h=$(bar_height)
+    for c in $(awk -F'[][]' '/^\[/ { c = $4 } /^plugin=org\.nico\.corebar$/ { print c }' \
+        "${XDG_CONFIG_HOME:-$HOME/.config}/plasma-org.kde.plasma.desktop-appletsrc" | sort -u); do
+        kwriteconfig6 --file plasmashellrc --group PlasmaViews --group "Panel $c" --group Defaults --key thickness "$h"
+    done
 }
 
 # Pantalla completa por widget (core.fullscreen, corehud.fullscreen): cambia su hueco en ItemGeometries y
@@ -98,7 +121,7 @@ write_user_config() {
         [[ $p == org.nico.core ]] && keys+=(vault)
         [[ $p == org.nico.corebar ]] || fit_widget "$c" "$a" "${p#org.nico.}"
         for k in colorful borderless mode; do v=$(get "$k"); [[ -z $v ]] || "${w[@]}" --key "$k" "$v"; done
-        for k in $(sed -n "s/^${p#org.nico.}\.\(show[A-Za-z]*\|extra\)=.*/\1/p" "$STATE_FILE" 2>/dev/null); do
+        for k in $(sed -n "s/^${p#org.nico.}\.\(show[A-Za-z]*\|extra\|pinned\)=.*/\1/p" "$STATE_FILE" 2>/dev/null); do
             "${w[@]}" --key "$k" "$(get "${p#org.nico.}.$k")"
         done
         for k in "${keys[@]}"; do
@@ -152,7 +175,9 @@ apply() {
     statusline on
     # ydotool pulsa Ctrl+T en «Nueva pestaña» del menú de ventana de Core Bar; su servicio corre con el usuario.
     systemctl --user enable --now ydotool.service >/dev/null 2>&1 || true
-    load_layout "$D/layout.js"
+    # Tras core-ctl off se vuelve al escritorio de Core que había (notas, posiciones); si no, al del tema.
+    if [[ -f $STATE/paused-layout.js ]]; then load_layout "$STATE/paused-layout.js" "$D/layout.js"; rm -f "$STATE/paused-layout.js"
+    else load_layout "$D/layout.js"; fi
     # El layout trae los paneles y el fondo del modo core.
     [[ $(setting_get mode) == core ]] || { wait_shell && apply_mode; }
 }
@@ -264,9 +289,12 @@ if [[ -f $D/deps.conf ]]; then source "$D/deps.conf"; fi
 PANELS_CORE=(Notes:"Notas y tareas" Files:"Archivos" Weather:"Tiempo" Links:"Enlaces" Sys:"Sistema" Map:"Mapa de Obsidian")
 PANELS_HUD=(Calendar:"Calendario" System:"Sistema" Weather:"Tiempo" Media:"Música" Claude:"Mascota de Claude Code" Opencode:"Mascota de OpenCode (si lo tienes)" Codex:"Mascota de Codex (si lo tienes)" Top:"Procesos")
 SETTINGS=("mode|choice:core,instrument,dots,pixel|Modo: core (HUD), instrument, dots o pixel"
-    "pixelWall|choice:dusk,night,sea,dune,mono|Pixel · Paisaje")
+    "pixelWall|choice:dusk,night,sea,dune,mono,forest,snow,city|Pixel · Paisaje"
+    "pixelImage|file|Pixel · Imagen propia")
 SETTINGS+=("city|text|Ciudad del tiempo" "vault|folder|Bóveda de Obsidian" "colorful|bool|Widgets en color (acento y colores de estado del esquema)" "borderless|bool|Widgets sin bordes (fundidos con el fondo)")
 SETTINGS+=("corebar.showEac|bool|Barra · Botón Reboot EAC (si tienes eac-setup)")
+SETTINGS+=("corebar.showIcons|bool|Barra · Ventanas solo con iconos" "corebar.showPinned|bool|Barra · Mostrar las fijadas (con iconos)"
+    "corebar.pinned|apps|Barra · Apps fijadas")
 SETTINGS+=("core.fullscreen|bool|Dashboard · Pantalla completa" "corehud.fullscreen|bool|HUD · Pantalla completa")
 for p in "${PANELS_CORE[@]}"; do SETTINGS+=("core.show${p%%:*}|bool|Dashboard · ${p#*:}"); done
 for p in "${PANELS_HUD[@]}"; do SETTINGS+=("corehud.show${p%%:*}|bool|HUD · ${p#*:}"); done
@@ -275,7 +303,10 @@ SETTINGS+=("corehud.extra|choice:ninguno,agentes,calendario,procesos,tareas|HUD 
 setting_get() {
     local v; v=$(get "$1")
     case $1 in
-    corebar.showEac) echo "${v:-false}" ;;
+    corebar.showEac | corebar.showIcons | corebar.showPinned) echo "${v:-false}" ;;
+    # Sin elegir aún: los fijados del gestor de tareas que había antes de Core.
+    corebar.pinned) grep -q '^corebar.pinned=' "$STATE_FILE" 2>/dev/null && echo "$v" ||
+        grep -o '"launchers": "[^"]*"' "$STATE/backup/widgets/layout.js" 2>/dev/null | head -1 | cut -d'"' -f4 ;;
     mode) echo "${v:-core}" ;;
     pixelWall) echo "${v:-dusk}" ;;
     *.show*) echo "${v:-true}" ;;
@@ -288,7 +319,15 @@ setting_get() {
 setting_set() {
     case $1 in
     *.fullscreen) set_ "$1" "$2"; reconfigure ;;
-    mode | pixelWall) set_ "$1" "$2"; apply_mode ;;
+    pixelWall) set_ pixelImage ""; set_ "$1" "$2"; apply_mode ;;
+    mode | pixelImage) set_ "$1" "$2"; apply_mode ;;
+    # Guarda la lista al activarla: así write_user_config la reescribe aunque no se haya tocado.
+    corebar.showPinned) set_ corebar.pinned "$(setting_get corebar.pinned)"; set_ "$1" "$2"
+        live_config org.nico.corebar pinned "'$(get corebar.pinned)'"; live_config org.nico.corebar showPinned "$2" ;;
+    corebar.pinned) set_ "$1" "$2"; live_config org.nico.corebar pinned "'$2'" ;;
+    corebar.showIcons) set_ "$1" "$2"; live_config org.nico.corebar showIcons "$2"
+        shell_js evaluateScript "panels().forEach(function (p) {
+            if (p.widgets().some(function (w) { return w.type == 'org.nico.corebar' })) p.height = $(bar_height) })" >/dev/null ;;
     *.show*) set_ "$1" "$2"; live_config "org.nico.${1%%.*}" "${1#*.}" "$2" ;;
     corehud.extra) set_ "$1" "$2"; live_config org.nico.corehud extra "'$2'" ;;
     colorful) set_ colorful "$2"; live_config 'org.nico.core(hud|bar)?' colorful "$2" ;;
