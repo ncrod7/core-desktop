@@ -74,6 +74,14 @@ RowLayout {
             e.push({ text: "Silenciar", toggle: true, on: muted, run: () => act("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle") })
             e.push({ title: "Salida" })
             rows("SINK").forEach(f => e.push({ text: f[3], on: f[2] === "1", run: () => act("pactl set-default-sink " + theme.shq(f[1])) }))
+            const mic = rows("MIC")[0]
+            if (mic) {
+                e.push({ title: "Micrófono" })
+                e.push({ bar: Number(mic[1]), set: v => act("wpctl set-volume @DEFAULT_AUDIO_SOURCE@ " + Math.max(0, Math.min(1, v)).toFixed(2)) })
+                e.push({ text: "Silenciar micrófono", toggle: true, on: mic[2] === "1", run: () => act("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle") })
+                if (rows("SOURCE").length > 1)
+                    rows("SOURCE").forEach(f => e.push({ text: f[3], on: f[2] === "1", run: () => act("pactl set-default-source " + theme.shq(f[1])) }))
+            }
             e.push({ sep: true }, { text: "Ajustes de sonido…", run: () => settings("kcm_pulseaudio") })
         } else if (section === "net" && net) {
             const radio = (rows("RADIO")[0] || [])[1] === "enabled"
@@ -198,6 +206,8 @@ RowLayout {
         font.pixelSize: 11
         font.letterSpacing: 1
         font.capitalization: Font.AllUppercase
+        // Sin antialias subpíxel: deja bordes de colores sobre el diálogo.
+        renderType: Text.CurveRendering
         elide: Text.ElideRight
     }
     component Indicator: Rectangle {
@@ -347,7 +357,6 @@ RowLayout {
             color: status.theme.bg
             border.color: status.theme.shade(0.6)
             border.width: 1
-            radius: 10
             focus: true
             Keys.onEscapePressed: status.section = ""
 
@@ -525,9 +534,8 @@ RowLayout {
                         Rectangle {
                             visible: entry.hot
                             anchors.fill: parent; anchors.topMargin: 1; anchors.bottomMargin: 1
-                            radius: 4
-                            color: status.theme.shade(entryArea.pressed ? 0.26 : 0.12)
-                            Rectangle { width: 3; height: parent.height - 8; y: 4; color: status.theme.accent }
+                            color: status.theme.shade(entryArea.pressed ? 0.16 : 0.09)
+                            Rectangle { width: 2; height: parent.height; color: status.theme.ink }
                         }
                         RowLayout {
                             visible: entry.modelData.text !== undefined
@@ -597,7 +605,7 @@ RowLayout {
                                     }
                                 }
                             }
-                            Txt { anchors.left: parent.right; anchors.leftMargin: 10; anchors.verticalCenter: parent.verticalCenter; text: Math.round(slider.shown * 100) }
+                            Txt { anchors.left: parent.right; anchors.leftMargin: 10; anchors.verticalCenter: parent.verticalCenter; text: Math.round(slider.shown * 100); color: status.theme.dim }
                             MouseArea {
                                 anchors.fill: parent
                                 anchors.margins: -6
