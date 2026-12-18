@@ -7,7 +7,18 @@ FONT_KEYS=(General/font General/fixed General/menuFont General/toolBarFont Gener
 kr() { kreadconfig6 --file "$1" --group "$2" --key "$3"; }
 kw() { kwriteconfig6 --file "$1" --group "$2" --key "$3" "$4"; }
 
+# Lo que tenías antes de Core ("fichero/grupo/clave=valor"; vacío es el valor por defecto de Plasma), para que remove lo devuelva.
+PREV_KEYS=(kdeglobals/General/ColorScheme kdeglobals/KDE/widgetStyle kdeglobals/Icons/Theme plasmarc/Theme/name
+    kcminputrc/Mouse/cursorTheme kwinrc/org.kde.kdecoration2/library kwinrc/org.kde.kdecoration2/theme "${FONT_KEYS[@]/#/kdeglobals/}")
+PREV=$STATE/backup/look-previous
+prev() { sed -n "s|^$1=||p" "$PREV" 2>/dev/null; }
+
 apply() {
+    local k f g n
+    if [[ ! -f $PREV ]]; then
+        mkdir -p "${PREV%/*}"
+        for k in "${PREV_KEYS[@]}"; do IFS=/ read -r f g n <<<"$k"; echo "$k=$(kr "$f" "$g" "$n")"; done >"$PREV"
+    fi
     mkdir -p ~/.local/share/color-schemes ~/.local/share/aurorae/themes ~/.local/share/icons
     [[ -d $D/color-schemes ]] && cp -a "$D/color-schemes/." ~/.local/share/color-schemes/
     [[ -d $D/aurorae ]] && cp -a "$D/aurorae/." ~/.local/share/aurorae/themes/
@@ -32,16 +43,22 @@ apply() {
 
 remove() {
     restore
-    plasma-apply-colorscheme BreezeDark >/dev/null || true
-    plasma-apply-desktoptheme default >/dev/null || true
-    plasma-apply-cursortheme breeze_cursors >/dev/null || true
-    /usr/lib/plasma-changeicons breeze-dark >/dev/null 2>&1 || true
-    kw kdeglobals KDE widgetStyle Breeze
-    local k
-    for k in "${FONT_KEYS[@]}"; do kwriteconfig6 --file kdeglobals --group "${k%/*}" --key "${k#*/}" --delete; done
-    kw kwinrc org.kde.kdecoration2 library org.kde.breeze
-    kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key theme --delete
-    rm -rf ~/.local/share/icons/Core ~/.local/share/plasma/desktoptheme/Core
+    local v k
+    plasma-apply-colorscheme "$(v=$(prev kdeglobals/General/ColorScheme); echo "${v:-BreezeDark}")" >/dev/null || true
+    plasma-apply-desktoptheme "$(v=$(prev plasmarc/Theme/name); echo "${v:-default}")" >/dev/null || true
+    plasma-apply-cursortheme "$(v=$(prev kcminputrc/Mouse/cursorTheme); echo "${v:-breeze_cursors}")" >/dev/null || true
+    v=$(prev kdeglobals/Icons/Theme); /usr/lib/plasma-changeicons "${v:-breeze-dark}" >/dev/null 2>&1 || true
+    v=$(prev kdeglobals/KDE/widgetStyle); kw kdeglobals KDE widgetStyle "${v:-Breeze}"
+    for k in "${FONT_KEYS[@]}"; do
+        v=$(prev "kdeglobals/$k")
+        if [[ -n $v ]]; then kw kdeglobals "${k%/*}" "${k#*/}" "$v"; else kwriteconfig6 --file kdeglobals --group "${k%/*}" --key "${k#*/}" --delete; fi
+    done
+    v=$(prev kwinrc/org.kde.kdecoration2/library); kw kwinrc org.kde.kdecoration2 library "${v:-org.kde.breeze}"
+    v=$(prev kwinrc/org.kde.kdecoration2/theme)
+    if [[ -n $v ]]; then kw kwinrc org.kde.kdecoration2 theme "$v"; else kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key theme --delete; fi
+    rm -rf ~/.local/share/icons/Core ~/.local/share/plasma/desktoptheme/Core "$PREV"
+    # Avisa a las aplicaciones abiertas de que cambió la fuente (FontChanged = 1).
+    dbus-send --type=signal /KGlobalSettings org.kde.KGlobalSettings.notifyChange int32:1 int32:0
     qdbus6 org.kde.KWin /KWin reconfigure >/dev/null 2>&1 || true
 }
 
